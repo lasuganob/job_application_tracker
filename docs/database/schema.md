@@ -1,151 +1,230 @@
 # Database Schema
 
-## Status and Purpose
-This is a proposed logical schema based on the current product requirements. It is not evidence that these tables already exist in Supabase and is not authorization to create or modify the hosted database.
+## 1. Purpose and Authority
 
-The executable source of truth for schema changes actually applied is `supabase/migrations/`. Keep this document aligned with approved migrations.
+This document defines the initial database schema for the Job Application Tracker. It is the required schema contract for the initial database migration and application implementation.
 
-## Conventions
-- PostgreSQL via Supabase.
-- Supabase Auth identities live in `auth.users`.
-- User-owned records reference `auth.users(id)` through `user_id`.
-- Prefer UUID primary keys.
-- Use `timestamptz` for event and audit timestamps.
-- Enable RLS on every user-owned table.
-- Never expose the service-role key to browser code.
+- Supabase Auth owns authentication identities in `auth.users`.
+- Application-owned user profile data is stored in `public.profiles`.
+- All application tables are in the `public` schema.
+- SQL migrations in `supabase/migrations/` are the executable source of truth for database changes that have actually been applied.
+- This document describes the intended initial schema. It does not claim that the migration has been created or applied.
 
-## Proposed Tables
+## 2. Database Conventions
 
-### `profiles` (optional)
-| Column | Proposed type | Notes |
-|---|---|---|
-| `id` | `uuid` | PK; FK to `auth.users(id)` |
-| `full_name` | `text` | Optional display name |
-| `avatar_url` | `text` | Optional avatar URL |
-| `created_at` | `timestamptz` | Creation time |
-| `updated_at` | `timestamptz` | Update time |
+- PostgreSQL is provided by Supabase.
+- Primary keys use `uuid` and default to `gen_random_uuid()`, except `profiles.id`, which uses the corresponding `auth.users.id`.
+- All timestamps use `timestamptz` and are stored as absolute instants.
+- The application timezone is stored per user in `profiles.timezone`; the default is `Asia/Manila`.
+- Every user-owned table has a `user_id` ownership reference to `auth.users(id)`, except `profiles`, whose primary key is also its user reference.
+- Row Level Security (RLS) is enabled on every table in `public`.
+- The browser may use only the Supabase publishable key. The service-role key is server-only and is never exposed to the browser.
 
-Profile necessity and whether it is created automatically at sign-up are not yet decided. Do not duplicate authentication credentials here.
+## 3. Supabase Authentication and Profiles
 
-### `applications`
-| Column | Proposed type | Notes |
-|---|---|---|
-| `id` | `uuid` | PK |
-| `user_id` | `uuid` | Required owner; FK to `auth.users(id)` |
-| `company_name` | `text` | Required |
-| `role_title` | `text` | Required |
-| `status` | `text` or PostgreSQL enum | Required; approved domain status |
-| `applied_at` | `timestamptz` | Nullable until submitted |
-| `last_activity_at` | `timestamptz` | Used by stale indicator |
-| `created_at` | `timestamptz` | Creation time; current duplicate rule uses this |
-| `updated_at` | `timestamptz` | Update time |
+### 3.1 `auth.users` — Supabase-managed
 
-Approved status values: `wishlist`, `applied`, `interview`, `offer`, `accepted`, `declined`, `rejected`, `ghosted`, `archived`.
+`auth.users` is created and managed by Supabase Auth. It is not created, altered, or seeded by this application's migrations. Supabase Auth is responsible for registration, login, credentials, email confirmation, and authentication-provider data.
 
-Potential fields such as job URL, location, salary range, employment type, source, description and notes are not confirmed requirements. Add only after agreement.
+The application references `auth.users.id` as the canonical identity. It does not create a second authentication `users` table and does not copy passwords, credential hashes, provider tokens, or authentication metadata into `public` tables.
 
-A database enum or check constraint can restrict status values, but does not by itself enforce the allowed transition graph. Transition validation belongs in trusted domain operations as well.
+### 3.2 `public.profiles` — application-managed
 
-### `application_activities`
-| Column | Proposed type | Notes |
-|---|---|---|
-| `id` | `uuid` | PK |
-| `application_id` | `uuid` | Required FK to `applications(id)` |
-| `user_id` | `uuid` | Required owner; FK to `auth.users(id)` |
-| `activity_type` | `text` | Controlled values need definition |
-| `description` | `text` | Optional detail |
-| `created_at` | `timestamptz` | Event timestamp |
+One profile row is created automatically for each new Auth user by a database trigger on `auth.users` insertion.
 
-Possible activity categories include application submitted, employer response, user follow-up, interview update, status update and note. This list is illustrative, not finalized. Define which activity types count as employer responses and which update `last_activity_at` before implementing those rules. Ensure the child record owner matches the parent application's owner.
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; FK to `auth.users(id)` with `ON DELETE CASCADE` | Same UUID as the Auth user |
+| `full_name` | `text` | Yes | — | User's display name |
+| `avatar_url` | `text` | Yes | — | URL of the user's avatar |
+| `timezone` | `text` | No | `Asia/Manila` | IANA timezone used for calendar-based application rules and date display |
+| `created_at` | `timestamptz` | No | `now()` | Profile creation time |
+| `updated_at` | `timestamptz` | No | `now()` | Last profile update time |
 
-### `interviews`
-| Column | Proposed type | Notes |
-|---|---|---|
-| `id` | `uuid` | PK |
-| `application_id` | `uuid` | Required FK to `applications(id)` |
-| `user_id` | `uuid` | Required owner; FK to `auth.users(id)` |
-| `interview_type` | `text` | Optional; allowed values TBD |
-| `scheduled_at` | `timestamptz` | Optional scheduled time |
-| `notes` | `text` | Optional |
-| `created_at` | `timestamptz` | Creation time |
+`profiles.id` is both the primary key and the foreign key to `auth.users.id`, enforcing a one-to-one relationship. Profile rows contain application profile/preferences only; authentication credentials remain in `auth.users`.
 
-Interviewer, meeting URL/location, outcome, round number and rescheduling history are not confirmed.
+RLS permits an authenticated user to select and update only the profile whose `id = auth.uid()`. Profile creation is performed by the signup trigger, not by a client-side insert. The trigger function is owned by the database and uses a fixed, safe `search_path`.
 
-### `offers`
-| Column | Proposed type | Notes |
-|---|---|---|
-| `id` | `uuid` | PK |
-| `application_id` | `uuid` | Required FK to `applications(id)` |
-| `user_id` | `uuid` | Required owner; FK to `auth.users(id)` |
-| `salary_amount` | `numeric` | Optional amount |
-| `currency` | `text` | Optional currency code |
-| `offered_at` | `timestamptz` | Optional offer date |
-| `decision_at` | `timestamptz` | Optional decision time |
-| `created_at` | `timestamptz` | Creation time |
+## 4. Application Tables
 
-Compensation period (monthly/annual), benefits, bonus, expiration and negotiation history are not confirmed. Do not assume a salary amount is monthly or annual without an explicit period field/rule.
+### 4.1 `public.applications`
 
-## Proposed Relationships
+One row represents one application attempt for a particular company and role. Re-applying creates a new row; previous attempts are retained and linked through `previous_application_id`.
+
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; `gen_random_uuid()` | Application attempt ID |
+| `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner |
+| `previous_application_id` | `uuid` | Yes | FK to `applications(id)` with `ON DELETE SET NULL` | Immediately preceding attempt, when this is a re-application |
+| `company_name` | `text` | No | Must not be blank after trimming | Company name as entered |
+| `role_title` | `text` | No | Must not be blank after trimming | Job title as entered |
+| `status` | `text` | No | Default `wishlist`; CHECK constraint | Current application status |
+| `applied_at` | `timestamptz` | Yes | — | Submission time; null until submitted |
+| `last_activity_at` | `timestamptz` | No | `now()` | Most recent recorded activity time |
+| `created_at` | `timestamptz` | No | `now()` | Attempt creation time |
+| `updated_at` | `timestamptz` | No | `now()` | Last row update time |
+
+Allowed `status` values are exactly:
+
+- `wishlist`
+- `applied`
+- `interview`
+- `offer`
+- `accepted`
+- `declined`
+- `rejected`
+- `ghosted`
+- `archived`
+
+The database CHECK constraint enforces the allowed values. The application's trusted server-side domain layer enforces the permitted transition graph. A direct status update that bypasses domain validation is not an approved application operation.
+
+`previous_application_id` must refer to an application owned by the same user. An application cannot refer to itself. The relationship is optional and links each re-application attempt to the immediately previous attempt.
+
+### 4.2 `public.application_activities`
+
+Each row is a chronological event or note associated with one application attempt.
+
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; `gen_random_uuid()` | Activity ID |
+| `application_id` | `uuid` | No | FK to `applications(id)` with `ON DELETE CASCADE` | Related application attempt |
+| `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner; must match parent application owner |
+| `activity_type` | `text` | No | CHECK constraint | Activity category |
+| `description` | `text` | Yes | — | Optional explanatory detail |
+| `occurred_at` | `timestamptz` | No | `now()` | Time the activity occurred |
+| `created_at` | `timestamptz` | No | `now()` | Time the activity row was recorded |
+
+Allowed `activity_type` values are exactly `application_submitted`, `employer_response`, `follow_up_sent`, `interview_scheduled`, `interview_completed`, `status_changed`, and `note`.
+
+An `employer_response` activity is the authoritative record that the employer has responded for follow-up calculations. Any newly recorded activity updates the parent application's `last_activity_at` to the greatest of its current value and the activity's `occurred_at`. Recording `application_submitted` also sets `applied_at` when the application is first submitted. Activity creation and corresponding parent timestamp updates occur in the same database transaction.
+
+### 4.3 `public.interviews`
+
+Each row represents one interview event or scheduled interview round for an application attempt. An application may have multiple interview rows.
+
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; `gen_random_uuid()` | Interview ID |
+| `application_id` | `uuid` | No | FK to `applications(id)` with `ON DELETE CASCADE` | Related application attempt |
+| `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner; must match parent application owner |
+| `interview_type` | `text` | Yes | — | Interview format or round type |
+| `scheduled_at` | `timestamptz` | Yes | — | Scheduled interview time |
+| `interviewer_name` | `text` | Yes | — | Interviewer's name |
+| `meeting_url` | `text` | Yes | — | Online meeting URL |
+| `location` | `text` | Yes | — | Physical interview location or additional location detail |
+| `outcome` | `text` | No | Default `scheduled`; CHECK constraint | Interview state |
+| `notes` | `text` | Yes | — | Interview notes |
+| `created_at` | `timestamptz` | No | `now()` | Row creation time |
+| `updated_at` | `timestamptz` | No | `now()` | Last row update time |
+
+Allowed `outcome` values are exactly `scheduled`, `completed`, `cancelled`, and `no_show`.
+
+### 4.4 `public.offers`
+
+Each row represents an offer received for an application attempt. An application may have multiple offer rows to preserve revised or competing offers.
+
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; `gen_random_uuid()` | Offer ID |
+| `application_id` | `uuid` | No | FK to `applications(id)` with `ON DELETE CASCADE` | Related application attempt |
+| `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner; must match parent application owner |
+| `salary_amount` | `numeric(12,2)` | Yes | Must be non-negative when present | Offered compensation amount |
+| `currency` | `char(3)` | Yes | — | ISO 4217 currency code |
+| `compensation_period` | `text` | Yes | CHECK constraint when present | `hourly`, `daily`, `weekly`, `monthly`, or `annually` |
+| `bonus_amount` | `numeric(12,2)` | Yes | Must be non-negative when present | Stated bonus amount |
+| `benefits` | `text` | Yes | — | Benefits description |
+| `offered_at` | `timestamptz` | Yes | — | Date offer was received |
+| `expires_at` | `timestamptz` | Yes | — | Offer expiration time |
+| `decision_at` | `timestamptz` | Yes | — | Date the user made a decision |
+| `notes` | `text` | Yes | — | Offer and negotiation notes |
+| `created_at` | `timestamptz` | No | `now()` | Row creation time |
+| `updated_at` | `timestamptz` | No | `now()` | Last row update time |
+
+The application status (`offer`, `accepted`, or `declined`) remains on `applications.status`. The offer row stores the details of the offer itself.
+
+## 5. Relationships and Ownership
+
 ```text
-auth.users
-  ├── profiles                 (one-to-zero-or-one)
-  ├── applications             (one-to-many)
-  ├── application_activities   (one-to-many, owner-scoped)
-  ├── interviews               (one-to-many, owner-scoped)
-  └── offers                   (one-to-many, owner-scoped)
+auth.users (Supabase-managed)
+  ├── public.profiles                 one-to-one
+  ├── public.applications             one-to-many
+  ├── public.application_activities   one-to-many
+  ├── public.interviews                one-to-many
+  └── public.offers                    one-to-many
 
-applications
-  ├── application_activities   (one-to-many)
-  ├── interviews               (one-to-many)
-  └── offers                   (one-to-many)
+public.applications
+  ├── public.applications              self-reference for re-application history
+  ├── public.application_activities   one-to-many
+  ├── public.interviews                one-to-many
+  └── public.offers                    one-to-many
 ```
 
-Choose foreign-key deletion behavior explicitly. Do not assume `CASCADE` without deciding how history retention and deletion policy should work.
+Every child row's `user_id` must equal the `user_id` of its parent application. This is enforced with a composite foreign key from `(application_id, user_id)` to a unique `(id, user_id)` key on `applications`. The same ownership rule applies to `previous_application_id`.
 
-## Constraints and Indexes to Consider
-- Primary keys and required foreign keys.
-- Required/non-empty company and role values.
-- A constraint limiting status to the approved values.
-- Indexes on `applications(user_id)`, `(user_id, status)`, and relevant date columns.
-- Indexes on `application_activities(application_id, created_at)`, `interviews(application_id, scheduled_at)`, and `offers(application_id)`.
-- Integrity checks ensuring child ownership matches parent ownership.
-- Unique `profiles.id`, if profiles are adopted.
+Foreign-key deletion behavior is fixed as follows:
 
-The duplicate guard is a rolling 30-day warning-and-confirm flow over active statuses. A simple unique constraint is not equivalent and must not remove the explicit override behavior.
+- Deleting an Auth user cascades to that user's profile and owned application data.
+- Deleting an application attempt cascades to its activities, interviews, and offers.
+- Deleting an application attempt sets `previous_application_id` to null on any later attempt that referenced it.
+- The application UI does not expose hard deletion of individual application attempts. Users use `archived` to remove an item from active workflows.
 
-## Row-Level Security
-Enable RLS on every user-owned table. Policy intent:
-- Users can select only their own rows.
-- Users can insert only rows with their authenticated `user_id`.
-- Users can update only their own rows and cannot transfer ownership.
-- Users can delete only their own rows if deletion is approved by product policy.
-- Child records must be scoped to the owner of the parent application.
+## 6. Indexes and Integrity Constraints
 
-Test with at least two authenticated users. UI filtering is not authorization.
+Create the following indexes and constraints:
 
-## Re-application and Historical Attempts
-The domain allows re-application from `rejected`, `ghosted`, and `archived`, but persistence is undecided. Before implementation, choose between:
-1. A single application row with a separate attempt/history entity; or
-2. A new application record per attempt, related to a shared opportunity/company-role concept.
+- Primary-key indexes on every table.
+- `applications(user_id)`.
+- `applications(user_id, status)`.
+- `applications(user_id, created_at)` for the duplicate lookback.
+- `applications(user_id, last_activity_at)` for stale-application queries.
+- `applications(user_id, id)` as a unique key supporting owner-matched composite foreign keys.
+- `application_activities(application_id, occurred_at DESC)`.
+- `application_activities(user_id, application_id)`.
+- `interviews(application_id, scheduled_at)`.
+- `interviews(user_id, application_id)`.
+- `offers(application_id)`.
+- `offers(user_id, application_id)`.
+- Non-empty trimmed values for `applications.company_name` and `applications.role_title`.
+- Valid status, activity type, interview outcome, and compensation period values as defined above.
+- Non-negative offer compensation amounts when present.
+- Same-user ownership checks for all parent-child and previous-attempt relationships.
 
-Do not overwrite previous dates, activities, interviews or offers in a way that destroys prior-attempt history.
+The duplicate guard is application logic, not a unique database constraint: before creating an application attempt, compare the same user's active applications created within the previous 30 days. Active statuses for this check are `wishlist`, `applied`, `interview`, and `offer`. Company names are compared after trimming and lowercasing; role titles are compared after trimming. A match produces a warning and requires explicit user confirmation to proceed. The user may proceed after confirmation, so the database must not reject the duplicate with a unique constraint.
 
-## Migration Workflow
-- Store SQL migrations in `supabase/migrations/`.
-- Create migrations with the Supabase CLI.
-- Review SQL and preview hosted changes using `npx supabase db push --dry-run --remote`.
-- Apply to the linked hosted project only after explicit approval using `npx supabase db push --remote`.
-- If the Dashboard was used to create tables before migration adoption, inspect and reconcile remote schema and migration history before pushing an initial migration.
-- Update this document after each approved schema change.
+## 7. Row-Level Security
 
-## Decisions Required Before Finalizing
-1. Is `profiles` needed, and how is it created?
-2. What are the final application fields?
-3. How are re-application attempts represented?
-4. What are the activity types and their effects?
-5. What interview fields and lifecycle are required?
-6. What offer fields are required, including compensation period?
-7. What is the deletion/retention policy and FK delete behavior?
-8. Use enum or text plus check constraint for status/activity types?
-9. What timezone/date semantics are authoritative?
-10. Are export, retention or audit-history features required?
+Enable RLS on `public.profiles`, `public.applications`, `public.application_activities`, `public.interviews`, and `public.offers`.
+
+Policies enforce the following rules:
+
+- `profiles`: authenticated users may select and update only the row where `id = auth.uid()`. Inserts are performed by the signup trigger. No client delete policy is provided.
+- `applications`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()`. Updates cannot change `user_id`. No client delete policy is provided.
+- `application_activities`, `interviews`, and `offers`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()` and the referenced application belongs to the same user. Updates cannot change `user_id` or `application_id`. No client delete policy is provided.
+- Unauthenticated access is denied.
+
+The database constraints and RLS policies are mandatory security boundaries. Filtering records in the UI is not authorization. Test policies using at least two distinct authenticated users, including cross-user parent/child access attempts.
+
+## 8. Domain Rules Implemented Against This Schema
+
+The domain behavior is defined in `docs/domain/business_logic.md`. The schema supports these rules as follows:
+
+- Status values are constrained by the `applications.status` CHECK constraint; transition validation is performed by trusted server-side domain operations.
+- `applied_at` records the first submission time for the current attempt.
+- A follow-up becomes due seven calendar days after `applied_at` while status is `applied`, if no `employer_response` activity has been recorded for that attempt.
+- An application is stale after 21 calendar days without a recorded activity while status is `applied` or `interview`; `last_activity_at` is the reference timestamp.
+- Re-application creates a new `applications` row linked to the immediately preceding attempt. Previous attempts and their child history remain intact.
+- Duplicate detection uses the rolling 30-day warning-and-confirm rule defined in Section 6.
+- Calendar-day calculations use the timezone stored in `profiles.timezone`; timestamps remain stored as `timestamptz`.
+
+## 9. Migration Requirements
+
+The initial migration must:
+
+1. Create the `public.profiles`, `public.applications`, `public.application_activities`, `public.interviews`, and `public.offers` tables with the columns, types, defaults, constraints, foreign keys, and indexes specified in this document.
+2. Reference the existing `auth.users(id)` table; it must not attempt to create an Auth users table.
+3. Create the profile-on-signup trigger and its trigger function.
+4. Create the timestamp-maintenance and activity-to-application timestamp behavior specified above.
+5. Enable RLS and create the policies specified in Section 7.
+6. Be tested locally before it is applied to the hosted Supabase project.
+
+Create migration files with the Supabase CLI and review the generated SQL. Preview remote changes with `npx supabase db push --dry-run --remote`. Apply to the hosted project only after explicit user approval with `npx supabase db push --remote`. Do not make manual Dashboard schema changes after migration management begins; represent subsequent schema changes as new migrations and update this document in the same change.
