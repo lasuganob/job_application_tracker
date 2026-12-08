@@ -96,6 +96,39 @@ All intentional schema changes must be represented in `supabase/migrations/`.
 
 The Supabase Dashboard remains useful for inspecting data, users, logs and project settings.
 
+## UI/UX Standards
+
+All user-facing interfaces MUST comply with
+[UI_UX_STANDARDS.md](./UI_UX_STANDARDS.md).
+
+Before implementing or modifying any page, component,
+form, layout, or user interaction:
+
+1. Read `UI_UX_STANDARDS.md`.
+2. Reuse existing design tokens and shared UI components.
+3. Follow the defined theme, responsive, accessibility,
+   and interaction standards.
+4. Implement appropriate loading, empty, error,
+   success, and pending states.
+5. Verify the implementation against the UI
+   verification checklist.
+
+### Restrictions
+
+- MUST NOT introduce new UI libraries without approval.
+- MUST NOT introduce new global styling conventions
+  without approval.
+- MUST NOT duplicate existing reusable components.
+- MUST NOT modify unrelated UI implementations.
+- MUST NOT override documented business logic to
+  satisfy a UI requirement.
+- MUST NOT claim verification checks have passed
+  unless they have actually been performed.
+
+If a requirement is ambiguous or conflicts with
+existing standards, report the conflict and request
+project-owner approval before proceeding.
+
 ## Commands
 Use commands actually defined in `package.json`. Expected checks:
 ```bash
