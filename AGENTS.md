@@ -1,0 +1,114 @@
+# AGENTS.md
+
+## Project Overview
+A personal job application tracker built with Next.js App Router, React, strict TypeScript, Tailwind CSS, and Supabase (Auth + PostgreSQL). It helps an authenticated user track opportunities, applications, follow-ups, activity, interviews, and offers.
+
+## Documentation Ownership
+Read the relevant documents before making changes:
+- `docs/domain/business_logic.md`: product behavior (WHAT).
+- `docs/database/schema.md`: intended data model and security expectations.
+- `IMPLEMENTATION_GUIDELINES.md`: engineering workflow (HOW).
+- `supabase/migrations/`: executable, version-controlled schema history.
+
+Migrations are authoritative for schema changes actually applied. If code, docs, and migrations conflict, identify the discrepancy; do not silently choose a behavior or perform a risky change.
+
+## Stack
+- Next.js App Router (`src/app/`)
+- React
+- TypeScript (`strict: true`; avoid `any`)
+- Tailwind CSS
+- Supabase PostgreSQL and Auth
+- `@supabase/ssr` for Next.js server-side auth/client patterns; browser client for client-side interactions
+
+## Intended Project Structure
+Create folders as features need them; do not create empty placeholders.
+
+```text
+src/
+├── app/
+│   ├── (auth)/
+│   ├── (dashboard)/
+│   ├── api/
+│   ├── layout.tsx
+│   └── globals.css
+├── components/
+│   ├── ui/
+│   ├── layout/
+│   └── shared/
+├── features/
+│   ├── applications/
+│   ├── interviews/
+│   ├── offers/
+│   └── dashboard/
+├── lib/
+│   ├── supabase/
+│   └── utils/
+├── services/
+├── types/
+└── constants/
+```
+
+Responsibility boundaries:
+- `app/`: routing, layouts, route-level composition and boundaries.
+- `components/`: reusable presentation not owned by one feature.
+- `features/`: feature-specific components, hooks, schemas, types and utilities.
+- `services/`: application operations, domain orchestration and data access.
+- `lib/`: infrastructure integrations and shared technical utilities.
+- `types/`: genuinely shared types.
+- `constants/`: app-wide constants.
+
+Prefer Server Components. Add `'use client'` only for browser APIs, interactive state, or client-only behavior.
+
+## Core Rules
+- Follow `IMPLEMENTATION_GUIDELINES.md` for planning, implementation and verification.
+- Follow `docs/domain/business_logic.md` for lifecycle and domain behavior.
+- Follow `docs/database/schema.md` and the migration workflow for database changes.
+- Enable and enforce RLS on every user-owned table.
+- Never expose `SUPABASE_SERVICE_ROLE_KEY` or privileged secrets to browser code.
+- Derive the acting user from the authenticated session on the server; never trust client-supplied ownership.
+- Validate all untrusted form, Server Action and Route Handler inputs on the server.
+- Do not rely on UI restrictions as the only business-rule or authorization enforcement.
+- Keep business decisions out of presentation components and avoid duplicating rules.
+- Avoid unnecessary dependencies, abstractions, and unrelated refactors.
+
+## Business Logic Compliance
+Before changing statuses, transitions, follow-up calculations, stale indicators, duplicate detection, activity, interviews, offers, or archiving:
+1. Read `docs/domain/business_logic.md`.
+2. Identify the rules affected.
+3. Enforce consequential rules in trusted server-side operations.
+4. Add or update tests for normal, boundary and invalid cases.
+5. Update the domain document when an approved product rule changes.
+
+Do not invent transitions, date semantics, duplicate matching rules, or behavior for unresolved decisions. Ask for clarification where necessary.
+
+## Supabase Migration Workflow
+All intentional schema changes must be represented in `supabase/migrations/`.
+- Create and manage migrations with the Supabase CLI.
+- A migration file does nothing until applied.
+- Review SQL before applying, especially destructive operations, data transformations, constraints and RLS.
+- Preview hosted changes with `npx supabase db push --dry-run --remote`.
+- Never apply hosted migrations automatically.
+- Show the SQL/change summary and obtain explicit user approval before `npx supabase db push --remote`.
+- Never drop tables, columns, policies or data without explicit approval.
+- Avoid ad hoc Dashboard schema edits once migration-based changes are adopted; reconcile any manual change into migration history.
+- If schema was created manually in the Dashboard, inspect and reconcile remote schema/history before pushing an initial migration.
+- Update `docs/database/schema.md` after approved schema changes.
+
+The Supabase Dashboard remains useful for inspecting data, users, logs and project settings.
+
+## Commands
+Use commands actually defined in `package.json`. Expected checks:
+```bash
+npm run dev
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+Never claim a command passed unless it was run successfully.
+
+## Documentation Maintenance
+- Domain behavior changes: `docs/domain/business_logic.md`.
+- Schema changes: migration files and `docs/database/schema.md`.
+- Engineering workflow or architecture changes: this file or `IMPLEMENTATION_GUIDELINES.md`.
+- Major user-visible changes: `CHANGELOG.md`, if maintained.
+- Setup/usage changes: `README.md`.
