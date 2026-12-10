@@ -1,4 +1,5 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../";
 
 :root {
   color-scheme: light dark;
@@ -115,14 +116,9 @@ a {
   color: var(--surface-foreground);
 }
 
-.dashboard-frame { min-height: 100vh; }
-.dashboard-header { border-bottom: 1px solid var(--border); background: var(--surface); }
-.header-inner { display: flex; min-height: 4.5rem; align-items: center; justify-content: space-between; gap: 1rem; }
 .brand { color: var(--foreground); font-size: 1.0625rem; font-weight: 750; letter-spacing: -0.02em; text-decoration: none; }
-.header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; }
 .nav-link { min-height: 2.75rem; display: inline-flex; align-items: center; padding-inline: 0.75rem; color: var(--muted-foreground); font-size: 0.9375rem; font-weight: 600; text-decoration: none; }
 .nav-link[aria-current="page"] { background: var(--accent); color: var(--accent-foreground); }
-.account-email { max-width: 15rem; overflow: hidden; color: var(--muted-foreground); font-size: 0.875rem; text-overflow: ellipsis; white-space: nowrap; }
 .theme-button, .secondary-button, .primary-button { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; border: 1px solid transparent; padding: 0.625rem 0.9rem; font-weight: 650; text-decoration: none; cursor: pointer; }
 .theme-button { border-color: var(--border); background: var(--surface); color: var(--foreground); font-size: 0.875rem; }
 .secondary-button { border-color: var(--border); background: var(--surface); color: var(--foreground); }
@@ -202,9 +198,6 @@ h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.375rem); line-height: 1.2; lett
 }
 
 @media (max-width: 40rem) {
-  .header-inner { align-items: flex-start; flex-direction: column; padding-block: 0.875rem; }
-  .header-actions { width: 100%; justify-content: flex-start; flex-wrap: wrap; gap: 0.5rem; }
-  .account-email { order: 1; width: 100%; max-width: 100%; }
   .summary-grid { grid-template-columns: 1fr; }
   .status-summary { grid-column: auto; }
   .status-summary ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }

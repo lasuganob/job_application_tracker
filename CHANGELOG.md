@@ -15,7 +15,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - ESLint 9 flat configuration for the installed Next.js and TypeScript rulesets.
 
 ### Changed
-- 
+- Added collapsible navigation and blank workspaces for Dashboard, Applications, Follow-ups, Companies, and Reports. The sidebar uses a placeholder name and avatar.
+- Moved branding and theme controls to the sidebar and added an account menu with Profile and Sign out. The collapsed sidebar keeps navigation icons and the avatar accessible.
 
 ### Fixed
 - Local development registration now defaults to the configured local callback origin when `NEXT_PUBLIC_SITE_URL` is omitted.

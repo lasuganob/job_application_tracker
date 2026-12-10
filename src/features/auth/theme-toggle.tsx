@@ -1,6 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { Monitor, Moon, Sun } from 'lucide-react';
 
 const themes = ['system', 'light', 'dark'] as const;
 type Theme = (typeof themes)[number];
@@ -19,8 +20,11 @@ function subscribeToTheme(onChange: () => void) {
   return () => window.removeEventListener('jat-theme-change', onChange);
 }
 
-export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribeToTheme, getThemeSnapshot, () => 'system');
+const themeIcons = { system: Monitor, light: Sun, dark: Moon };
+
+export function ThemeToggle({ showIcon = false }: { showIcon?: boolean }) {
+  const theme = useSyncExternalStore<Theme>(subscribeToTheme, getThemeSnapshot, () => 'system');
+  const Icon = themeIcons[theme];
 
   function cycleTheme() {
     const current = document.documentElement.dataset.theme;
@@ -39,11 +43,12 @@ export function ThemeToggle() {
   return (
     <button
       aria-label={`Theme preference: ${theme}. Activate to change theme.`}
-      className="theme-button"
+      className="theme-button gap-2"
       onClick={cycleTheme}
       type="button"
     >
-      Theme: {theme[0].toUpperCase() + theme.slice(1)}
+      {showIcon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
+      <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
     </button>
   );
 }
