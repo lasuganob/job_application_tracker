@@ -2,3 +2,11 @@ node_modules
 .next
 .env
 .env*.local
+
+## Guidelines
+IMPLEMENTATION_GUIDELINES.md
+IMPLEMENTATION_PLAN.md
+IMPLEMENTATION_ROADMAP.md
+
+## Docs
+docs/

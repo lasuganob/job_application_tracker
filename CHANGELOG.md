@@ -31,6 +31,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Moved branding and theme controls to the sidebar and added an account menu with Profile and Sign out. The collapsed sidebar keeps navigation icons and the avatar accessible.
 
 ### Fixed
+- Moved the sidebar toggle inside the header and kept profile and theme controls visible while scrolling on desktop, including when collapsed.
 - Signed-in users could not read or save any data because the tables had no Data API grants; added explicit select/insert/update grants for `authenticated` (no delete, nothing for `anon`).
 - Local development registration now defaults to the configured local callback origin when `NEXT_PUBLIC_SITE_URL` is omitted.
 

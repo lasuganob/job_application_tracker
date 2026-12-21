@@ -22,7 +22,7 @@ function subscribeToTheme(onChange: () => void) {
 
 const themeIcons = { system: Monitor, light: Sun, dark: Moon };
 
-export function ThemeToggle({ showIcon = false }: { showIcon?: boolean }) {
+export function ThemeToggle({ showIcon = false, iconOnly = false }: { showIcon?: boolean; iconOnly?: boolean }) {
   const theme = useSyncExternalStore<Theme>(subscribeToTheme, getThemeSnapshot, () => 'system');
   const Icon = themeIcons[theme];
 
@@ -43,12 +43,12 @@ export function ThemeToggle({ showIcon = false }: { showIcon?: boolean }) {
   return (
     <button
       aria-label={`Theme preference: ${theme}. Activate to change theme.`}
-      className="theme-button gap-2"
+      className={iconOnly ? 'theme-button size-11' : 'theme-button gap-2'}
       onClick={cycleTheme}
       type="button"
     >
-      {showIcon && <Icon aria-hidden="true" className="size-4 shrink-0" />}
-      <span>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
+      {(showIcon || iconOnly) && <Icon aria-hidden="true" className="size-4 shrink-0" />}
+      <span className={iconOnly ? 'sr-only' : undefined}>Theme: {theme[0].toUpperCase() + theme.slice(1)}</span>
     </button>
   );
 }

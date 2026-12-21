@@ -59,111 +59,111 @@ export function WorkspaceSidebar({
   }, [accountOpen]);
 
   return (
-    <div className="relative flex shrink-0">
-      <aside
-        id="workspace-sidebar"
-        className={expanded
-          ? 'flex min-w-0 flex-1 flex-col gap-3 border-b border-border bg-surface p-3 text-surface-foreground md:w-64 md:flex-none md:border-r md:border-b-0'
-          : 'relative flex min-w-0 flex-1 flex-wrap items-center border-b border-border bg-surface p-1 text-surface-foreground md:w-16 md:flex-none md:flex-col md:gap-1 md:border-r md:border-b-0 md:p-2'}
-      >
+    <aside
+      id="workspace-sidebar"
+      className={expanded
+        ? 'flex min-w-0 shrink-0 md:sticky md:top-0 md:z-10 md:h-dvh flex-col gap-3 border-b border-border bg-surface p-3 text-surface-foreground md:w-64 md:flex-none md:border-r md:border-b-0'
+        : 'relative flex min-w-0 shrink-0 md:sticky md:top-0 md:z-10 md:h-dvh flex-wrap items-center border-b border-border bg-surface p-1 text-surface-foreground md:w-16 md:flex-none md:flex-col md:flex-nowrap md:gap-1 md:border-r md:border-b-0 md:p-2'}
+    >
+      <div className={expanded ? 'flex items-center justify-between gap-1' : 'flex md:flex-col md:gap-1'}>
         <Link
           aria-label={expanded ? undefined : 'Application Tracker'}
-          className={expanded ? 'brand flex min-h-11 items-center gap-2 px-2' : collapsedLinkClass}
+          className={expanded ? 'brand flex min-h-11 items-center gap-2 wrap-anywhere' : collapsedLinkClass}
           href="/"
           title={expanded ? undefined : 'Application Tracker'}
         >
           <ClipboardList aria-hidden="true" className={expanded ? 'size-5 shrink-0' : 'size-4 shrink-0'} />
           {expanded && 'Application Tracker'}
         </Link>
-        <nav aria-label="Main navigation">
-          <ul className={expanded ? 'grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-1' : 'flex flex-wrap md:flex-col md:gap-1'}>
-            {links.map(({ label, segment: target, href, icon: Icon }) => (
-              <li key={href}>
-                <Link
-                  aria-current={segment === target ? 'page' : undefined}
-                  aria-label={expanded ? undefined : label}
-                  className={expanded ? 'nav-link w-full gap-2 wrap-anywhere hover:underline' : collapsedLinkClass}
-                  href={href}
-                  title={expanded ? undefined : label}
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  {expanded && <span>{label}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className={expanded ? 'mt-auto grid gap-2 border-t border-border pt-3' : 'ml-auto md:mt-auto md:ml-0'}>
-          <div
-            className={expanded ? 'relative' : 'md:relative'}
-            ref={accountRef}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && accountOpen) {
-                event.preventDefault();
-                setAccountOpen(false);
-                accountButtonRef.current?.focus();
-              }
-            }}
-          >
-            <button
-              aria-controls="workspace-account-menu"
-              aria-expanded={accountOpen}
-              aria-label={`${account.name} account options`}
-              className={expanded ? 'flex min-h-11 w-full items-center gap-2 px-2 text-left hover:bg-muted' : 'grid size-11 place-items-center hover:bg-muted'}
-              onClick={() => setAccountOpen(!accountOpen)}
-              ref={accountButtonRef}
-              title={expanded ? undefined : 'Account options'}
-              type="button"
-            >
-              <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
-                {account.initials}
-              </span>
-              {expanded && (
-                <>
-                  <span className="flex-1 wrap-anywhere text-sm font-semibold">{account.name}</span>
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-                </>
-              )}
-            </button>
-            <div
-              id="workspace-account-menu"
-              hidden={!accountOpen}
-              className={expanded
-                ? 'surface absolute inset-x-0 top-full z-10 mt-1 p-1 md:top-auto md:bottom-full md:mt-0 md:mb-1'
-                : 'surface absolute top-full right-2 z-10 mt-1 w-40 p-1 md:top-auto md:right-auto md:bottom-0 md:left-full md:mt-0 md:ml-1'}
-            >
+        <button
+          aria-controls="workspace-sidebar"
+          aria-expanded={expanded}
+          aria-label={toggleLabel}
+          className="secondary-button size-11 shrink-0"
+          onClick={() => {
+            setExpanded(!expanded);
+            setAccountOpen(false);
+          }}
+          title={toggleLabel}
+          type="button"
+        >
+          <ToggleIcon aria-hidden="true" className="size-4 shrink-0" />
+        </button>
+      </div>
+      <nav aria-label="Main navigation" className="md:min-h-0 md:overflow-y-auto md:p-1 md:-m-1">
+        <ul className={expanded ? 'grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-1' : 'flex flex-wrap md:flex-col md:gap-1'}>
+          {links.map(({ label, segment: target, href, icon: Icon }) => (
+            <li key={href}>
               <Link
-                aria-current={segment === 'profile' ? 'page' : undefined}
-                className="nav-link w-full gap-2 hover:underline"
-                href="/profile"
-                onClick={() => setAccountOpen(false)}
+                aria-current={segment === target ? 'page' : undefined}
+                aria-label={expanded ? undefined : label}
+                className={expanded ? 'nav-link w-full gap-2 wrap-anywhere hover:underline' : collapsedLinkClass}
+                href={href}
+                title={expanded ? undefined : label}
               >
-                <UserRound aria-hidden="true" className="size-4 shrink-0" />
-                Profile
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                {expanded && <span>{label}</span>}
               </Link>
-              <SignOutButton action={signOutAction} />
-            </div>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className={expanded ? 'mt-auto grid shrink-0 gap-2 border-t border-border pt-3' : 'ml-auto flex shrink-0 gap-1 md:mt-auto md:ml-0 md:flex-col'}>
+        <div
+          className={expanded ? 'relative' : 'md:relative'}
+          ref={accountRef}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape' && accountOpen) {
+              event.preventDefault();
+              setAccountOpen(false);
+              accountButtonRef.current?.focus();
+            }
+          }}
+        >
+          <button
+            aria-controls="workspace-account-menu"
+            aria-expanded={accountOpen}
+            aria-label={`${account.name} account options`}
+            className={expanded ? 'flex min-h-11 w-full items-center gap-2 px-2 text-left hover:bg-muted' : 'grid size-11 place-items-center hover:bg-muted'}
+            onClick={() => setAccountOpen(!accountOpen)}
+            ref={accountButtonRef}
+            title={expanded ? undefined : 'Account options'}
+            type="button"
+          >
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
+              {account.initials}
+            </span>
+            {expanded && (
+              <>
+                <span className="flex-1 wrap-anywhere text-sm font-semibold">{account.name}</span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+              </>
+            )}
+          </button>
+          <div
+            id="workspace-account-menu"
+            hidden={!accountOpen}
+            className={expanded
+              ? 'surface absolute inset-x-0 top-full z-10 mt-1 p-1 md:top-auto md:bottom-full md:mt-0 md:mb-1'
+              : 'surface absolute top-full right-2 z-10 mt-1 w-40 p-1 md:top-auto md:right-auto md:bottom-0 md:left-full md:mt-0 md:ml-1'}
+          >
+            <Link
+              aria-current={segment === 'profile' ? 'page' : undefined}
+              className="nav-link w-full gap-2 hover:underline"
+              href="/profile"
+              onClick={() => setAccountOpen(false)}
+            >
+              <UserRound aria-hidden="true" className="size-4 shrink-0" />
+              Profile
+            </Link>
+            <SignOutButton action={signOutAction} />
           </div>
-          {expanded && <ThemeToggle showIcon />}
         </div>
-      </aside>
-      <button
-        aria-controls="workspace-sidebar"
-        aria-expanded={expanded}
-        aria-label={toggleLabel}
-        className="secondary-button mr-2 size-11 shrink-0 self-center md:absolute md:top-1/2 md:left-full md:z-10 md:mr-0 md:-translate-y-1/2"
-        onClick={() => {
-          setExpanded(!expanded);
-          setAccountOpen(false);
-        }}
-        title={toggleLabel}
-        type="button"
-      >
-        <ToggleIcon aria-hidden="true" className="size-4 shrink-0" />
-      </button>
-    </div>
+        <ThemeToggle showIcon iconOnly={!expanded} />
+      </div>
+    </aside>
   );
 }
