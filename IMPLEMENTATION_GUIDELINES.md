@@ -98,7 +98,7 @@ Safeguards:
 The Dashboard remains useful for inspecting data, users, logs and settings.
 
 ## 9. Testing
-Use the project's existing test runner if configured. Do not introduce a new testing framework without a clear reason.
+The test runner is Vitest (`npm test`). Tests live next to the code as `*.test.ts` and cover pure domain logic and validators. Database rules (RLS, triggers, functions) are verified against a local Supabase stack or with scripted SQL checks. Do not introduce another testing framework without a clear reason.
 
 Prioritize tests for:
 - Every allowed and disallowed status transition.
@@ -128,6 +128,7 @@ Run relevant commands available in `package.json`, typically:
 ```bash
 npm run lint
 npx tsc --noEmit
+npm test
 npm run build
 ```
 Run tests when configured. Review the final diff and confirm:

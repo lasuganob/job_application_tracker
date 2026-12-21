@@ -32,8 +32,19 @@ Any transition not listed is invalid.
 - `accepted` and `declined` are terminal under the currently defined rules.
 - A status change must be validated; it is not an unrestricted field update.
 
+### Creating an application
+A new application starts as either `wishlist` or `applied`. Creating it as `applied` records an `application_submitted` activity, which sets `applied_at`.
+
+### Changing status
+A status change is a single trusted operation: it validates the transition, updates the status, and records a `status_changed` activity in the same transaction. The database rejects any direct status update outside the transition graph above.
+
 ### Re-application
-Re-application is permitted from `rejected`, `ghosted`, and `archived` to `applied`. Previous attempt history must not be silently erased. Whether attempts are represented by a separate attempt entity or another model is unresolved; decide this before implementation. Do not overwrite dates or history in a way that makes an earlier attempt disappear.
+Re-application is permitted from `rejected`, `ghosted`, and `archived` to `applied`. It is a separate operation, not an in-place status edit:
+- It creates a new application row with the same company and role, status `applied`, and `previous_application_id` set to the earlier attempt.
+- It records an `application_submitted` activity for the new attempt.
+- The earlier attempt, its status, dates, and child history remain unchanged.
+- It runs the duplicate guard like any other creation.
+- Only the latest attempt in a chain can be re-applied from, so each attempt has at most one later attempt and history stays linear.
 
 ## 2. Follow-up Due Indicator
 An application is due for follow-up:
@@ -41,7 +52,9 @@ An application is due for follow-up:
 - Only while its status is `applied`.
 - Only if no employer/recruiter response has been logged for the current attempt.
 
-This is an indicator/reminder only. It does not automatically change status to `ghosted`. A user's own outbound follow-up is not an employer response. The precise activity types that qualify as a response must be defined before implementation.
+This is an indicator/reminder only. It does not automatically change status to `ghosted`. A user's own outbound follow-up (`follow_up_sent`) is not an employer response. Only an `employer_response` activity on the same attempt counts as a response.
+
+Boundary: in the user's timezone, the follow-up is due when today's local calendar date is on or after the local date of `applied_at` plus 7 days.
 
 ## 3. Stale Application / Auto-Ghosted Indicator
 An application is considered stale when:
@@ -50,15 +63,17 @@ An application is considered stale when:
 
 This is an indicator or suggested action only. It does not automatically change the status to `ghosted`; the user decides whether to do so.
 
+Boundary: in the user's timezone, the application is stale when today's local calendar date is on or after the local date of `last_activity_at` plus 21 days.
+
 ## 4. Duplicate Application Guard
 Warn about a potential duplicate when all conditions hold:
 1. Same `user_id`.
-2. Company names match after normalization.
-3. Role titles match after normalization.
-4. Existing record was created within the preceding 30 days.
+2. Company names match after normalization (trim leading/trailing whitespace, then lowercase).
+3. Role titles match after normalization (trim leading/trailing whitespace only; comparison is case-sensitive).
+4. Existing record was created within the preceding 30 days, using that attempt row's `created_at`.
 5. Existing record has an active status.
 
-Normalization consists only of trimming leading/trailing whitespace and converting to lowercase. Do not add fuzzy matching, punctuation removal, accent folding, abbreviation expansion, or other transformations without approval.
+Do not add fuzzy matching, punctuation removal, accent folding, abbreviation expansion, or other transformations without approval.
 
 Active statuses for duplicate detection: `wishlist`, `applied`, `interview`, `offer`.
 
@@ -67,9 +82,23 @@ Records in `accepted`, `declined`, `rejected`, `ghosted`, or `archived` do not t
 The guard warns and allows the user to explicitly confirm proceeding; it is not an unconditional hard block. It must be scoped to the authenticated user. Interpret the lookback as a rolling 30-day period unless explicitly revised, and test its boundary.
 
 ## 5. Activity and Last Activity
-Activity history records meaningful events and their timestamps. `last_activity_at` represents the most recent relevant activity for the application/attempt. When qualifying activity is recorded, update it consistently.
+Activity history records meaningful events and their timestamps. `last_activity_at` represents the most recent recorded activity for the attempt.
 
-The exact activity taxonomy, which activities update `last_activity_at`, and which qualify as an employer response remain unresolved. Do not infer these semantics from UI labels or example activity names.
+| Type | Recorded by | Meaning |
+|---|---|---|
+| `application_submitted` | System (create as applied, re-apply) | The attempt was submitted; sets `applied_at` once |
+| `status_changed` | System (status change) | The status changed |
+| `interview_scheduled` | System (interview created) | An interview was scheduled |
+| `interview_completed` | System (interview marked completed) | An interview was completed |
+| `employer_response` | User | The employer or recruiter responded |
+| `follow_up_sent` | User | The user followed up |
+| `note` | User | Free-form note |
+
+- Every recorded activity, including a `note`, updates `last_activity_at` to the later of its current value and the activity's `occurred_at`. A backdated activity never lowers it.
+- `employer_response` is the only activity type that counts as an employer response.
+- Users may log only `employer_response`, `follow_up_sent`, and `note`. System types are created only by the operations listed above.
+- A user-logged activity may be backdated. It may not be more than 5 minutes in the future.
+- Activities cannot be edited or deleted.
 
 ## 6. Interviews and Offers
 - Interview status indicates progress to an interview stage.
@@ -78,7 +107,13 @@ The exact activity taxonomy, which activities update `last_activity_at`, and whi
 - `offer` may transition to `accepted` or `declined`.
 - No further transitions out of `accepted` or `declined` are currently defined.
 
-The exact interview and offer fields are schema/product decisions. The existence of a field does not imply additional business behavior.
+Interview and offer fields are defined in `docs/database/schema.md`. The existence of a field does not imply additional business behavior.
+
+- Creating an interview records an `interview_scheduled` activity; marking an interview completed records `interview_completed`. Neither changes the application's status.
+- Recording an offer does not change the application's status.
+- Offer amounts are non-negative with at most two decimals. When a salary or bonus amount is entered, a currency code (three letters, ISO 4217 format) is required so amounts are never shown without a currency. Currencies are never converted. `expires_at` may not be earlier than `offered_at`.
+- When an application moves from `offer` to `accepted` or `declined`, `decision_at` is set on its most recent offer (by `created_at`) if that offer has no `decision_at` yet.
+- Interviews and offers cannot be deleted; an interview that will not happen uses the `cancelled` outcome.
 
 ## 7. Archiving
 - `wishlist` and `applied` may transition to `archived`.
@@ -92,7 +127,7 @@ Whether other statuses may be archived and whether permanent deletion is support
 - Follow-up and stale thresholds use calendar days, not business days.
 - Calculations and display must use a consistent date/time interpretation.
 - Do not mix browser-local, server and database time in a way that produces inconsistent boundaries.
-- The authoritative timezone and whether each rule uses date-only values or timestamps must be decided and documented before production implementation.
+- The authoritative timezone is the user's `profiles.timezone` (default `Asia/Manila`). Timestamps are stored as absolute instants; day thresholds compare local calendar dates in that timezone, as defined in sections 2 and 3.
 
 Test the day before, exact threshold, and day after each threshold.
 
@@ -101,14 +136,10 @@ Every application and related record belongs to an authenticated user. Users mus
 
 ## 10. Unresolved Product Decisions
 Do not silently decide:
-1. How re-application attempts are persisted while retaining history.
-2. Which activity types qualify as employer responses.
-3. Which activity types update `last_activity_at`.
-4. The authoritative timezone and exact calendar-boundary semantics.
-5. Whether statuses other than `wishlist` and `applied` may be archived.
-6. Whether permanent deletion is supported and how related records are handled.
-7. Whether any backward transitions beyond those listed are allowed.
-8. The final required interview and offer fields.
-9. Whether duplicate lookback uses record creation date or current-attempt start date after re-application.
+1. Whether statuses other than `wishlist` and `applied` may be archived.
+2. Whether permanent deletion is supported and how related records are handled.
+3. Whether any backward transitions beyond those listed are allowed.
 
 Resolve these before implementing dependent behavior.
+
+Resolved on 2026-12-21: re-application persistence (section 1), employer-response classification and `last_activity_at` updates (section 5), timezone and calendar boundaries (sections 2, 3, 8), interview and offer fields (section 6), and duplicate lookback basis (section 4).

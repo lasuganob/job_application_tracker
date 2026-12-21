@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { passwordErrorMessage } from '@/features/profile/password-errors';
 import { createClient } from '@/lib/supabase/server';
 
 export type AuthActionState = {
@@ -128,4 +129,52 @@ export async function signOutAction() {
     redirect('/?authError=signout');
   }
   redirect('/sign-in?message=signed-out');
+}
+
+export type PasswordResetState = {
+  email?: string;
+  sent?: boolean;
+  error?: string;
+  fieldErrors?: { email?: string; password?: string; confirmPassword?: string };
+};
+
+/**
+ * Sends a reset link. The response is identical whether or not the email is registered,
+ * so this form cannot be used to discover accounts.
+ */
+export async function requestPasswordResetAction(_state: PasswordResetState, formData: FormData): Promise<PasswordResetState> {
+  const email = String(formData.get('email') ?? '').trim();
+  if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
+    return { email, fieldErrors: { email: 'Enter a valid email address.' } };
+  }
+
+  try {
+    const supabase = await createClient();
+    const redirectTo = `${getSiteOrigin()}/auth/callback?next=/reset-password`;
+    // Account-specific errors are ignored so the response never reveals whether the email exists.
+    // Rate limiting applies to every address, so reporting it reveals nothing.
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error?.status === 429) return { email, error: 'Too many reset requests. Wait a few minutes, then try again.' };
+  } catch {
+    return { email, error: 'Password reset is temporarily unavailable. Please try again.' };
+  }
+  return { email, sent: true };
+}
+
+export async function resetPasswordAction(_state: PasswordResetState, formData: FormData): Promise<PasswordResetState> {
+  const password = String(formData.get('password') ?? '');
+  const confirmPassword = String(formData.get('confirmPassword') ?? '');
+  if (!password) return { fieldErrors: { password: 'Enter a new password.' } };
+  if (password !== confirmPassword) return { fieldErrors: { confirmPassword: 'Passwords do not match.' } };
+
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { error: 'This reset link has expired. Request a new one.' };
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return { error: passwordErrorMessage(error.code) };
+  } catch {
+    return { error: passwordErrorMessage(undefined) };
+  }
+  redirect('/?notice=password-reset');
 }

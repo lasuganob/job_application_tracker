@@ -3,46 +3,47 @@
 
 :root {
   color-scheme: light dark;
-  --background: Canvas;
-  --foreground: CanvasText;
-  --surface: Canvas;
-  --surface-foreground: CanvasText;
-  --muted: ButtonFace;
-  --muted-foreground: CanvasText;
-  --border: CanvasText;
-  --input: Field;
-  --primary: Highlight;
-  --primary-foreground: HighlightText;
-  --secondary: ButtonFace;
-  --secondary-foreground: ButtonText;
-  --accent: Highlight;
-  --accent-foreground: HighlightText;
-  --success: Canvas;
-  --success-foreground: CanvasText;
-  --warning: Canvas;
-  --warning-foreground: CanvasText;
-  --destructive: Canvas;
-  --destructive-foreground: CanvasText;
-  --ring: Highlight;
-  --skeleton: ButtonFace;
-  --status-wishlist-bg: ButtonFace;
-  --status-wishlist-fg: ButtonText;
-  --status-applied-bg: ButtonFace;
-  --status-applied-fg: ButtonText;
-  --status-interview-bg: ButtonFace;
-  --status-interview-fg: ButtonText;
-  --status-offer-bg: ButtonFace;
-  --status-offer-fg: ButtonText;
-  --status-accepted-bg: ButtonFace;
-  --status-accepted-fg: ButtonText;
-  --status-declined-bg: ButtonFace;
-  --status-declined-fg: ButtonText;
-  --status-rejected-bg: ButtonFace;
-  --status-rejected-fg: ButtonText;
-  --status-ghosted-bg: ButtonFace;
-  --status-ghosted-fg: ButtonText;
-  --status-archived-bg: ButtonFace;
-  --status-archived-fg: ButtonText;
+  /* Each token is light-dark(light value, dark value); the active value follows color-scheme. */
+  --background: light-dark(#f8fafc, #020617);
+  --foreground: light-dark(#0f172a, #e2e8f0);
+  --surface: light-dark(#ffffff, #0f172a);
+  --surface-foreground: light-dark(#0f172a, #e2e8f0);
+  --muted: light-dark(#f1f5f9, #1e293b);
+  --muted-foreground: light-dark(#475569, #94a3b8);
+  --border: light-dark(#cbd5e1, #334155);
+  --input: light-dark(#64748b, #64748b);
+  --primary: light-dark(#1d4ed8, #60a5fa);
+  --primary-foreground: light-dark(#ffffff, #020617);
+  --secondary: light-dark(#e2e8f0, #1e293b);
+  --secondary-foreground: light-dark(#0f172a, #e2e8f0);
+  --accent: light-dark(#dbeafe, #1e3a8a);
+  --accent-foreground: light-dark(#1e3a8a, #dbeafe);
+  --success: light-dark(#dcfce7, #052e16);
+  --success-foreground: light-dark(#14532d, #86efac);
+  --warning: light-dark(#fef3c7, #451a03);
+  --warning-foreground: light-dark(#78350f, #fcd34d);
+  --destructive: light-dark(#fee2e2, #450a0a);
+  --destructive-foreground: light-dark(#991b1b, #fca5a5);
+  --ring: light-dark(#2563eb, #60a5fa);
+  --skeleton: light-dark(#e2e8f0, #1e293b);
+  --status-wishlist-bg: light-dark(#f1f5f9, #1e293b);
+  --status-wishlist-fg: light-dark(#334155, #cbd5e1);
+  --status-applied-bg: light-dark(#dbeafe, #172554);
+  --status-applied-fg: light-dark(#1e40af, #93c5fd);
+  --status-interview-bg: light-dark(#ede9fe, #2e1065);
+  --status-interview-fg: light-dark(#5b21b6, #c4b5fd);
+  --status-offer-bg: light-dark(#fef3c7, #451a03);
+  --status-offer-fg: light-dark(#92400e, #fcd34d);
+  --status-accepted-bg: light-dark(#dcfce7, #052e16);
+  --status-accepted-fg: light-dark(#166534, #86efac);
+  --status-declined-bg: light-dark(#e7e5e4, #292524);
+  --status-declined-fg: light-dark(#44403c, #d6d3d1);
+  --status-rejected-bg: light-dark(#fee2e2, #450a0a);
+  --status-rejected-fg: light-dark(#991b1b, #fca5a5);
+  --status-ghosted-bg: light-dark(#ffedd5, #431407);
+  --status-ghosted-fg: light-dark(#9a3412, #fdba74);
+  --status-archived-bg: light-dark(#e5e7eb, #1f2937);
+  --status-archived-fg: light-dark(#4b5563, #9ca3af);
 }
 
 :root[data-theme="light"] { color-scheme: light; }
@@ -92,7 +93,9 @@ body {
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font: inherit;
 }
 
@@ -170,8 +173,17 @@ h1 { margin: 0; font-size: clamp(1.75rem, 4vw, 2.375rem); line-height: 1.2; lett
 .auth-form { display: grid; gap: 1rem; }
 .field { display: grid; gap: 0.4rem; }
 .field label { font-size: 0.9rem; font-weight: 650; }
-.field input { width: 100%; min-height: 2.875rem; border: 1px solid var(--border); background: var(--input); color: var(--foreground); padding: 0.625rem 0.75rem; }
-.field input[aria-invalid="true"] { border-color: var(--destructive-foreground); }
+.field input, .field select, .field textarea { width: 100%; min-height: 2.875rem; border: 1px solid var(--input); background: var(--surface); color: var(--foreground); padding: 0.625rem 0.75rem; font: inherit; }
+.field textarea { min-height: 6rem; resize: vertical; }
+.field input[aria-invalid="true"], .field select[aria-invalid="true"], .field textarea[aria-invalid="true"] { border-color: var(--destructive-foreground); }
+.field-description { color: var(--muted-foreground); font-size: 0.875rem; }
+.required-mark { color: var(--destructive-foreground); }
+.destructive-button { min-height: 2.75rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; border: 1px solid var(--destructive-foreground); background: var(--destructive); color: var(--destructive-foreground); padding: 0.625rem 0.9rem; font-weight: 650; cursor: pointer; }
+.destructive-button:hover { filter: brightness(0.96); }
+.form-warning { background: var(--warning); color: var(--warning-foreground); }
+.dialog { width: min(100% - 2rem, 30rem); max-height: calc(100dvh - 2rem); border: 1px solid var(--border); background: var(--surface); color: var(--surface-foreground); padding: 1.5rem; }
+.dialog::backdrop { background: rgb(2 6 23 / 0.6); }
+.dialog h2 { margin: 0; font-size: 1.25rem; }
 .field-error { color: var(--destructive-foreground); font-size: 0.875rem; }
 .form-message { padding: 0.75rem 0.875rem; font-size: 0.9rem; }
 .form-error { background: var(--destructive); color: var(--destructive-foreground); }

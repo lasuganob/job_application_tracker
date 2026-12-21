@@ -43,7 +43,7 @@ Read this document alongside `AGENTS.md`, `IMPLEMENTATION_GUIDELINES.md`, `docs/
 | `ring` | Visible keyboard focus |
 | `skeleton` | Loading placeholders |
 
-Define appropriate values in both themes. Exact palette, font family, shadows and radius values remain subject to owner approval. Status tokens MUST be separate from general action tokens.
+Define appropriate values in both themes. The approved palette (2026-12-21) lives in `src/app/globals.css`: each token is a CSS `light-dark()` pair, every foreground/background pair meets WCAG AA in both themes, and `--input` is the input outline color. Font family, shadows and radius values remain subject to owner approval. Status tokens MUST be separate from general action tokens.
 
 ### 3.3 Application status presentation
 

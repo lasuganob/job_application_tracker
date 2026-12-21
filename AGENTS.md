@@ -66,7 +66,7 @@ Prefer Server Components. Add `'use client'` only for browser APIs, interactive 
 - Enable and enforce RLS on every user-owned table.
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` or privileged secrets to browser code.
 - Derive the acting user from the authenticated session on the server; never trust client-supplied ownership.
-- Validate all untrusted form, Server Action and Route Handler inputs on the server.
+- Validate all untrusted form, Server Action and Route Handler inputs on the server, using hand-written validators and type guards (no schema library is installed). Feature validators live in `src/features/<feature>/validation.ts`; shared helpers in `src/lib/utils/form-data.ts`.
 - Do not rely on UI restrictions as the only business-rule or authorization enforcement.
 - Keep business decisions out of presentation components and avoid duplicating rules.
 - Avoid unnecessary dependencies, abstractions, and unrelated refactors.
@@ -135,6 +135,7 @@ Use commands actually defined in `package.json`. Expected checks:
 npm run dev
 npm run lint
 npx tsc --noEmit
+npm test
 npm run build
 ```
 Never claim a command passed unless it was run successfully.

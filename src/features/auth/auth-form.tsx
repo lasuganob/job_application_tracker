@@ -58,6 +58,9 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
         />
         {state.fieldErrors?.password ? <span className="field-error" id="password-error">{state.fieldErrors.password}</span> : null}
       </div>
+      {!isRegistration ? (
+        <p className="m-0 text-right text-sm"><Link className="font-semibold text-primary" href="/forgot-password">Forgot password?</Link></p>
+      ) : null}
       {isRegistration ? (
         <div className="field">
           <label htmlFor="confirm-password">Confirm password</label>

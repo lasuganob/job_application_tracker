@@ -28,7 +28,15 @@ const links = [
   { label: 'Reports', segment: 'reports', href: '/reports', icon: ChartColumn },
 ] as const;
 
-export function WorkspaceSidebar({ signOutAction }: { signOutAction: () => Promise<void> }) {
+export type SidebarAccount = { name: string; initials: string };
+
+export function WorkspaceSidebar({
+  account,
+  signOutAction,
+}: {
+  account: SidebarAccount;
+  signOutAction: () => Promise<void>;
+}) {
   const segment = useSelectedLayoutSegment();
   const [expanded, setExpanded] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -103,7 +111,7 @@ export function WorkspaceSidebar({ signOutAction }: { signOutAction: () => Promi
             <button
               aria-controls="workspace-account-menu"
               aria-expanded={accountOpen}
-              aria-label="Alex Morgan account options"
+              aria-label={`${account.name} account options`}
               className={expanded ? 'flex min-h-11 w-full items-center gap-2 px-2 text-left hover:bg-muted' : 'grid size-11 place-items-center hover:bg-muted'}
               onClick={() => setAccountOpen(!accountOpen)}
               ref={accountButtonRef}
@@ -111,11 +119,11 @@ export function WorkspaceSidebar({ signOutAction }: { signOutAction: () => Promi
               type="button"
             >
               <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">
-                AM
+                {account.initials}
               </span>
               {expanded && (
                 <>
-                  <span className="flex-1 wrap-anywhere text-sm font-semibold">Alex Morgan</span>
+                  <span className="flex-1 wrap-anywhere text-sm font-semibold">{account.name}</span>
                   <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
                 </>
               )}

@@ -199,8 +199,10 @@ Policies enforce the following rules:
 
 - `profiles`: authenticated users may select and update only the row where `id = auth.uid()`. Inserts are performed by the signup trigger. No client delete policy is provided.
 - `applications`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()`. Updates cannot change `user_id`. No client delete policy is provided.
-- `application_activities`, `interviews`, and `offers`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()` and the referenced application belongs to the same user. Updates cannot change `user_id` or `application_id`. No client delete policy is provided.
+- `application_activities`, `interviews`, and `offers`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()` and the referenced application belongs to the same user. Updates cannot change `user_id` or `application_id` (enforced by triggers; see Section 10). Activities cannot be updated at all. No client delete policy is provided.
 - Unauthenticated access is denied.
+
+Table privileges: the project does not auto-expose new `public` tables to the Data API roles, so privileges are granted explicitly (`20261221162430_grant_authenticated_table_access.sql`). `authenticated` has `SELECT, UPDATE` on `profiles` and `SELECT, INSERT, UPDATE` on `applications`, `application_activities`, `interviews`, and `offers`. No role has `DELETE`, and `anon` has no table privileges. Any new table needs its own explicit grants in its migration.
 
 The database constraints and RLS policies are mandatory security boundaries. Filtering records in the UI is not authorization. Test policies using at least two distinct authenticated users, including cross-user parent/child access attempts.
 
@@ -208,7 +210,7 @@ The database constraints and RLS policies are mandatory security boundaries. Fil
 
 The domain behavior is defined in `docs/domain/business_logic.md`. The schema supports these rules as follows:
 
-- Status values are constrained by the `applications.status` CHECK constraint; transition validation is performed by trusted server-side domain operations.
+- Status values are constrained by the `applications.status` CHECK constraint. Transitions are validated by the server-side domain layer and again by the database (Section 10).
 - `applied_at` records the first submission time for the current attempt.
 - A follow-up becomes due seven calendar days after `applied_at` while status is `applied`, if no `employer_response` activity has been recorded for that attempt.
 - An application is stale after 21 calendar days without a recorded activity while status is `applied` or `interview`; `last_activity_at` is the reference timestamp.
@@ -228,3 +230,32 @@ The initial migration must:
 6. Be tested locally before it is applied to the hosted Supabase project.
 
 Create migration files with the Supabase CLI and review the generated SQL. Preview remote changes with `npx supabase db push --dry-run --remote`. Apply to the hosted project only after explicit user approval with `npx supabase db push --remote`. Do not make manual Dashboard schema changes after migration management begins; represent subsequent schema changes as new migrations and update this document in the same change.
+
+## 10. Lifecycle Enforcement and Domain Operations
+
+Added by `20261221154241_protect_child_rows.sql` and `20261221154249_application_lifecycle_operations.sql`. Status: applied to the hosted project on 2026-12-22 with owner approval. Not yet exercised by automated database tests (no local Supabase stack).
+
+### Triggers
+
+| Trigger | Table | Behavior |
+|---|---|---|
+| `applications_enforce_lifecycle` | `applications` (before insert/update) | New rows must start as `wishlist` or `applied`. A status change must follow the transition graph in `business_logic.md` section 1 (re-application is not an in-place transition). Leaving `applied` for any status except `archived` requires `applied_at`. |
+| `application_activities_prevent_update` | `application_activities` (before update) | Rejects every update; activity history is append-only. |
+| `interviews_prevent_reparenting`, `offers_prevent_reparenting` | `interviews`, `offers` (before update) | Rejects changes to `user_id` or `application_id`. |
+
+Trigger functions raise SQLSTATE `23514` for rule violations and `42501` for forbidden changes.
+
+### Functions
+
+All are `security invoker` (RLS applies), use an empty `search_path`, and are executable by `authenticated` only. Each runs as one transaction.
+
+| Function | Purpose |
+|---|---|
+| `is_allowed_status_transition(from, to)` | The transition graph, used by the trigger and functions below. |
+| `create_application(company, role, status)` | Inserts an application; when `status = 'applied'`, also inserts `application_submitted` (which sets `applied_at`). |
+| `change_application_status(id, to_status)` | Locks the row, validates the transition, updates status, inserts `status_changed`; inserts `application_submitted` when moving to `applied`; on `accepted`/`declined` sets `decision_at` on the most recent offer if empty. |
+| `reapply_application(previous_id)` | From `rejected`/`ghosted`/`archived` only, and only when no later attempt exists: inserts a new `applied` attempt linked by `previous_application_id` and its `application_submitted` activity. The previous attempt is not modified. |
+| `schedule_interview(application_id, ...)` | Inserts an interview and an `interview_scheduled` activity. Does not change status. |
+| `update_interview(interview_id, ..., outcome)` | Updates an interview; the first change to `completed` inserts `interview_completed`. |
+
+Functions raise `P0002` when the application or interview does not exist for the current user, and `23514` for rule violations.

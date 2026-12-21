@@ -1,5 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { applicationStatuses, type ApplicationStatus } from '@/features/applications/application-status';
+import { activeStatuses, applicationStatuses, isApplicationStatus, mapStatuses, type ApplicationStatus } from '@/features/applications/application-status';
+import type { ServerSupabaseClient } from './current-user';
 
 export type RecentApplication = {
   id: string;
@@ -9,39 +9,18 @@ export type RecentApplication = {
   createdAt: string;
 };
 
-export type DashboardData = {
-  counts: Record<ApplicationStatus, number>;
-  recentApplications: RecentApplication[];
-  timezone: string;
-};
+export type StatusCounts = { counts: Record<ApplicationStatus, number>; active: number; total: number };
 
-export type DashboardResult =
-  | { data: DashboardData; error: null }
-  | { data: null; error: 'load-failed' };
+export type LoadResult<T> = { ok: true; data: T } | { ok: false; error: 'load-failed' };
 
-function isApplicationStatus(value: unknown): value is ApplicationStatus {
-  return typeof value === 'string' && applicationStatuses.some((status) => status === value);
-}
-
-function isRecentApplication(value: unknown): value is {
-  id: string;
-  company_name: string;
-  role_title: string;
-  status: ApplicationStatus;
-  created_at: string;
-} {
-  if (typeof value !== 'object' || value === null) return false;
-  const row = value as Record<string, unknown>;
-  return typeof row.id === 'string'
-    && typeof row.company_name === 'string'
-    && typeof row.role_title === 'string'
-    && typeof row.created_at === 'string'
-    && isApplicationStatus(row.status);
-}
-
-export async function loadDashboardData(client: SupabaseClient, userId: string): Promise<DashboardResult> {
+/**
+ * Per-status counts. Nine parallel HEAD requests with `count: 'exact'` return only numbers, stay
+ * correct for any number of rows, and use the (user_id, status) index. Fetching every row's status to
+ * count in Node would transfer data proportional to the user's history.
+ */
+export async function loadStatusCounts(client: ServerSupabaseClient, userId: string): Promise<LoadResult<StatusCounts>> {
   try {
-    const countEntries = await Promise.all(applicationStatuses.map(async (status) => {
+    const results = await Promise.all(applicationStatuses.map(async (status) => {
       const { count, error } = await client
         .from('applications')
         .select('id', { count: 'exact', head: true })
@@ -49,51 +28,34 @@ export async function loadDashboardData(client: SupabaseClient, userId: string):
         .eq('status', status);
       return { status, count, error };
     }));
+    if (results.some(({ error, count }) => error !== null || count === null)) return { ok: false, error: 'load-failed' };
 
-    const [recentResult, profileResult] = await Promise.all([
-      client
-        .from('applications')
-        .select('id, company_name, role_title, status, created_at')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(5),
-      client
-        .from('profiles')
-        .select('timezone')
-        .eq('id', userId)
-        .maybeSingle(),
-    ]);
-
-    if (
-      countEntries.some(({ error }) => error !== null)
-      || recentResult.error
-      || profileResult.error
-      || !Array.isArray(recentResult.data)
-      || !recentResult.data.every(isRecentApplication)
-      || (profileResult.data !== null && typeof profileResult.data.timezone !== 'string')
-    ) {
-      return { data: null, error: 'load-failed' };
-    }
-
-    const counts = Object.fromEntries(
-      countEntries.map(({ status, count }) => [status, count ?? 0]),
-    ) as Record<ApplicationStatus, number>;
-
-    return {
-      error: null,
-      data: {
-        counts,
-        timezone: profileResult.data?.timezone ?? 'Asia/Manila',
-        recentApplications: recentResult.data.map((row) => ({
-          id: row.id,
-          companyName: row.company_name,
-          roleTitle: row.role_title,
-          status: row.status,
-          createdAt: row.created_at,
-        })),
-      },
-    };
+    const counts = mapStatuses((status) => results.find((result) => result.status === status)?.count ?? 0);
+    const active = activeStatuses.reduce((sum, status) => sum + counts[status], 0);
+    const total = applicationStatuses.reduce((sum, status) => sum + counts[status], 0);
+    return { ok: true, data: { counts, active, total } };
   } catch {
-    return { data: null, error: 'load-failed' };
+    return { ok: false, error: 'load-failed' };
+  }
+}
+
+export async function loadRecentApplications(client: ServerSupabaseClient, userId: string): Promise<LoadResult<RecentApplication[]>> {
+  try {
+    const { data, error } = await client
+      .from('applications')
+      .select('id, company_name, role_title, status, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    if (error || !data) return { ok: false, error: 'load-failed' };
+
+    const rows: RecentApplication[] = [];
+    for (const row of data) {
+      if (!isApplicationStatus(row.status)) return { ok: false, error: 'load-failed' };
+      rows.push({ id: row.id, companyName: row.company_name, roleTitle: row.role_title, status: row.status, createdAt: row.created_at });
+    }
+    return { ok: true, data: rows };
+  } catch {
+    return { ok: false, error: 'load-failed' };
   }
 }
