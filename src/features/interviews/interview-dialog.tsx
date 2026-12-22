@@ -58,7 +58,7 @@ export function InterviewDialog({
   const id = (name: string) => `${interviewId ?? 'new'}-${name}`;
 
   return (
-    <Dialog title={editing ? 'Edit interview' : 'Add interview'} triggerLabel={triggerLabel} triggerVariant={editing ? 'secondary' : 'primary'}>
+    <Dialog icon={editing ? 'edit' : 'interview'} title={editing ? 'Edit interview' : 'Add interview'} triggerLabel={triggerLabel} triggerVariant={editing ? 'secondary' : 'primary'}>
       <form action={formAction} className="grid gap-4" key={formKey} noValidate ref={formRef}>
         <input name="applicationId" type="hidden" value={applicationId} />
         {interviewId ? <input name="interviewId" type="hidden" value={interviewId} /> : null}
@@ -83,7 +83,7 @@ export function InterviewDialog({
         <TextareaField defaultValue={values.notes} error={state.fieldErrors?.notes} id={id('notes')} label="Notes" maxLength={INTERVIEW_LIMITS.notes} name="notes" />
         <div className="flex flex-wrap justify-end gap-2">
           <DialogCloseButton>Cancel</DialogCloseButton>
-          <SubmitButton pendingLabel="Saving…">{editing ? 'Save interview' : 'Add interview'}</SubmitButton>
+          <SubmitButton icon={editing ? 'save' : 'interview'} pendingLabel="Saving…">{editing ? 'Save interview' : 'Add interview'}</SubmitButton>
         </div>
       </form>
     </Dialog>

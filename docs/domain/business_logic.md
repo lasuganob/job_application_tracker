@@ -143,3 +143,45 @@ Do not silently decide:
 Resolve these before implementing dependent behavior.
 
 Resolved on 2026-12-21: re-application persistence (section 1), employer-response classification and `last_activity_at` updates (section 5), timezone and calendar boundaries (sections 2, 3, 8), interview and offer fields (section 6), and duplicate lookback basis (section 4).
+
+## 11. Application Details
+Approved 2026-12-22 (`APPLICATION_DETAILS_PLAN.md`, D1–D8). Each application attempt may record:
+
+- **Source**: where the job was found. Exactly one of LinkedIn, Indeed, Mynimo, Glassdoor, JobStreet, Company website, Referral, Other. Optional.
+- **Job posting link**: an absolute `http://` or `https://` link, at most 2048 characters. Optional. Other schemes and relative links are rejected.
+- **Priority**: High, Medium, or Low. Optional, with no default; applications created before this feature have none.
+- **Notes**: free text up to 5000 characters, line breaks kept. Optional.
+- **Resume**: one resume from the user's resume library. Optional.
+
+Rules:
+- An unknown source or priority is rejected with an error, never silently dropped.
+- Editing any of these details is not an activity. It records no activity and does not change `last_activity_at`.
+- Re-applying copies source, job link, and priority to the new attempt. Notes and resume start empty.
+- The job link is not part of duplicate detection (section 4 is unchanged).
+
+### Resumes
+- Resumes are kept in a per-user library. A resume can be uploaded and deleted only; it cannot be renamed, edited, or replaced.
+- Accepted files: PDF and Word (.docx), up to 5 MB. The type is decided from the file content; a file whose content does not match its extension is rejected.
+- Files are stored privately and downloaded only through short-lived links for their owner.
+- Deleting a resume requires explicit confirmation and removes the file. Applications that used it keep showing its file name, marked as deleted, without a download.
+- A deleted resume cannot be newly chosen for an application. An application that already uses it keeps it when other details are edited, until the user chooses another resume or none.
+
+## 12. Companies
+Approved 2026-12-22 (`APPLICATION_DETAILS_PLAN.md`, D9–D13). Supersedes roadmap decision D12 (read-only derived companies view).
+
+- A company has a required name and optional website, LinkedIn page, industry, location, background summary, and logo.
+- Every application is linked to exactly one company. Saving an application links it to the user's company whose name matches after trimming and lowercasing (the same normalization as the duplicate rule, section 4), or creates a company with just that name. Applications that existed before this feature were linked the same way, with each company named as in its most recently created application.
+- A user cannot have two companies whose names match after trimming and lowercasing. Merging companies is not supported.
+- Renaming a company renames it on every linked application at the same time. Duplicate detection then uses the new name.
+- Changing an application's company name links it to the matching (or a new) company. The previous company is kept, even with no applications left.
+- A company can be deleted only when no application is linked to it, after explicit confirmation. Deleting it also removes its logo. This does not resolve whether applications can be deleted (section 10).
+- Logos are PNG, JPEG, or WebP up to 1 MB, decided from the file content. SVG is not accepted.
+
+## 13. Profile Photo
+Approved 2026-12-23 (`PROFILE_PHOTO_PLAN.md`, P1–P5).
+
+- A user has at most one profile photo. It is uploaded, replaced, and removed on the Profile page; uploading a photo makes it the user's photo immediately.
+- Photos are PNG, JPEG, or WebP up to 2 MB, decided from the file content. SVG is not accepted. Photos are not cropped or resized; they are shown in a circle, cropped to the centre.
+- The photo replaces the initials in the sidebar account button and the Profile page header. Without a photo, or when it can't be loaded, the initials are shown.
+- Replacing or removing a photo deletes the previous file. Removing requires explicit confirmation.
+- Photos are stored privately and shown only to their owner through short-lived links.

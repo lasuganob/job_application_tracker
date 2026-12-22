@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { WorkspacePage } from '@/components/layout/workspace-page';
-import { ButtonLink } from '@/components/ui/button';
+import { Button, ButtonLink } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { EmptyState, ErrorState } from '@/components/ui/states';
 import { applicationStatuses, applicationStatusLabels } from '@/features/applications/application-status';
@@ -12,7 +12,10 @@ import {
   listSorts,
   parseListParams,
 } from '@/features/applications/list-params';
+import { PriorityBadge } from '@/features/applications/priority-badge';
 import { StatusBadge } from '@/features/applications/status-badge';
+import { CompanyLogo } from '@/features/companies/company-logo';
+import { signLogoUrls } from '@/services/company-service';
 import { formatDate, timeZoneLabel } from '@/lib/utils/dates';
 import { listApplications } from '@/services/application-service';
 import { getViewerProfile, requireViewer } from '@/services/current-user';
@@ -25,8 +28,21 @@ export default async function ApplicationsPage({
   const params = parseListParams(await searchParams);
   const viewer = await requireViewer();
   const [result, profile] = await Promise.all([listApplications(viewer, params), getViewerProfile()]);
+  const paths = result.ok ? result.data.rows.flatMap(row => row.companyLogoPath ? [row.companyLogoPath] : []) : [];
+  const logos = await signLogoUrls(viewer, [...new Set(paths)]);
+
+  function companyLabel(row: { companyName: string; companyLogoPath: string | null }) {
+    const url = row.companyLogoPath ? logos.get(row.companyLogoPath) ?? null : null;
+    return (
+      <span className="flex items-center gap-2">
+        <CompanyLogo decorative name={row.companyName} size="sm" url={url} />
+        <span>{row.companyName}</span>
+      </span>
+    );
+  }
+
   const filtered = hasActiveFilters(params);
-  const addAction = <ButtonLink href="/applications/new" variant="primary">Add application</ButtonLink>;
+  const addAction = <ButtonLink icon="add" href="/applications/new" variant="primary">Add application</ButtonLink>;
 
   return (
     <WorkspacePage actions={addAction} description="Every application attempt you’re tracking." title="Applications">
@@ -55,14 +71,14 @@ export default async function ApplicationsPage({
           </div>
         </fieldset>
         <div className="flex flex-wrap gap-2">
-          <button className="primary-button" type="submit">Apply filters</button>
-          {filtered ? <Link className="secondary-button" href="/applications">Clear filters</Link> : null}
+          <Button icon="filter" variant="primary" type="submit">Apply filters</Button>
+          {filtered ? <ButtonLink icon="reset" href="/applications">Clear filters</ButtonLink> : null}
         </div>
       </form>
 
       {!result.ok ? (
         <ErrorState
-          action={<Link className="primary-button inline-button" href={`/applications${listParamsToQuery(params)}`}>Try again</Link>}
+          action={<ButtonLink icon="reset" variant="primary" className="inline-button" href={`/applications${listParamsToQuery(params)}`}>Try again</ButtonLink>}
           description="Your applications couldn’t be loaded right now. Nothing has been changed."
           title="Applications could not be loaded"
         />
@@ -78,7 +94,7 @@ export default async function ApplicationsPage({
       ) : result.data.rows.length === 0 ? (
         <div className="surface">
           <EmptyState
-            action={<Link className="secondary-button" href="/applications">Clear filters</Link>}
+            action={<ButtonLink icon="reset" href="/applications">Clear filters</ButtonLink>}
             description={result.data.total > 0 ? 'This page is past the end of the results.' : 'No applications match your search or filters.'}
             headingLevel={2}
             title="No matching applications"
@@ -111,8 +127,13 @@ export default async function ApplicationsPage({
                     <td className="p-3 font-semibold wrap-anywhere">
                       <Link className="hover:underline" href={`/applications/${row.id}`}>{row.roleTitle}</Link>
                     </td>
-                    <td className="p-3 wrap-anywhere">{row.companyName}</td>
-                    <td className="p-3"><StatusBadge status={row.status} /></td>
+                    <td className="p-3 wrap-anywhere">{companyLabel(row)}</td>
+                    <td className="p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge status={row.status} />
+                        {row.priority ? <PriorityBadge priority={row.priority} /> : null}
+                      </div>
+                    </td>
                     <td className="p-3 text-sm">{row.appliedAt ? formatDate(row.appliedAt, profile.timezone) : <span className="text-muted-foreground">Not applied</span>}</td>
                     <td className="p-3 text-sm">{formatDate(row.lastActivityAt, profile.timezone)}</td>
                   </tr>
@@ -130,9 +151,12 @@ export default async function ApplicationsPage({
                     <h3 className="m-0 text-base wrap-anywhere">
                       <Link className="hover:underline" href={`/applications/${row.id}`}>{row.roleTitle}</Link>
                     </h3>
-                    <p className="m-0 text-muted-foreground wrap-anywhere">{row.companyName}</p>
+                    <p className="m-0 text-muted-foreground wrap-anywhere">{companyLabel(row)}</p>
                   </div>
-                  <StatusBadge status={row.status} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge status={row.status} />
+                    {row.priority ? <PriorityBadge priority={row.priority} /> : null}
+                  </div>
                 </div>
                 <dl className="m-0 grid grid-cols-2 gap-2 text-sm">
                   <div><dt className="text-muted-foreground">Applied</dt><dd className="m-0">{row.appliedAt ? formatDate(row.appliedAt, profile.timezone) : 'Not applied'}</dd></div>

@@ -1,16 +1,21 @@
+import { ResumePreviewDialog } from '@/features/resumes/resume-preview-dialog';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { WorkspacePage } from '@/components/layout/workspace-page';
-import { ButtonLink } from '@/components/ui/button';
+import { ButtonIcon, ButtonLink } from '@/components/ui/button';
+import { applicationSourceLabels } from '@/features/applications/application-details';
 import { applicationStatusLabels } from '@/features/applications/application-status';
 import { ActivitySection, InterviewsSection, OffersSection } from '@/features/applications/detail-sections';
+import { PriorityBadge } from '@/features/applications/priority-badge';
 import { StatusActions } from '@/features/applications/status-actions';
 import { StatusBadge } from '@/features/applications/status-badge';
 import { allowedNextStatuses, canReapply, checkStatusChange } from '@/features/applications/transitions';
 import { SectionSkeleton } from '@/components/ui/skeleton';
 import { formatDate, formatDateTime, timeZoneLabel } from '@/lib/utils/dates';
+import { CompanyLogo } from '@/features/companies/company-logo';
 import { getApplication } from '@/services/application-service';
+import { signLogoUrl } from '@/services/company-service';
 import { getViewerProfile, requireViewer } from '@/services/current-user';
 
 const notices: Record<string, string> = {
@@ -36,6 +41,8 @@ export default async function ApplicationDetailPage({
 
   const application = result.data;
   const tz = profile.timezone;
+  const logoUrl = await signLogoUrl(viewer, application.companyLogoPath);
+  const notSet = <span className="text-muted-foreground">Not set</span>;
   const notice = query.notice ? notices[query.notice] : undefined;
   const activityPage = Math.max(1, Number.parseInt(query.activityPage ?? '1', 10) || 1);
 
@@ -46,8 +53,15 @@ export default async function ApplicationDetailPage({
 
   return (
     <WorkspacePage
-      actions={<ButtonLink href={`/applications/${application.id}/edit`}>Edit details</ButtonLink>}
-      description={application.companyName}
+      actions={<ButtonLink icon="edit" href={`/applications/${application.id}/edit`}>Edit details</ButtonLink>}
+      description={(
+        <span className="inline-flex max-w-full items-center gap-2">
+          <CompanyLogo decorative name={application.companyName} size="sm" url={logoUrl} />
+          <Link className="font-semibold text-primary underline wrap-anywhere" href={`/companies/${application.companyId}`}>
+            {application.companyName}
+          </Link>
+        </span>
+      )}
       eyebrow="Application"
       title={application.roleTitle}
     >
@@ -66,7 +80,47 @@ export default async function ApplicationDetailPage({
               <dt className="text-sm text-muted-foreground">Last activity</dt>
               <dd className="m-0 mt-1">{formatDateTime(application.lastActivityAt, tz)}</dd>
             </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Source</dt>
+              <dd className="m-0 mt-1">{application.source ? applicationSourceLabels[application.source] : notSet}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Priority</dt>
+              <dd className="m-0 mt-1">{application.priority ? <PriorityBadge priority={application.priority} /> : notSet}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Resume</dt>
+              <dd className="m-0 mt-1 wrap-anywhere">
+                {!application.resume ? notSet : application.resume.deleted ? (
+                  <span className="text-muted-foreground">{application.resume.fileName} (deleted)</span>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>{application.resume.fileName}</span>
+                    {application.resume.contentType === 'application/pdf' && (
+                      <ResumePreviewDialog id={application.resume.id} fileName={application.resume.fileName} />
+                    )}
+                    <a className="secondary-button gap-2" href={`/api/resumes/${application.resume.id}/download`}><ButtonIcon name="download" />Download</a>
+                  </div>
+                )}
+              </dd>
+            </div>
+            <div className="sm:col-span-3">
+              <dt className="text-sm text-muted-foreground">Job posting</dt>
+              <dd className="m-0 mt-1 wrap-anywhere">
+                {application.jobUrl ? (
+                  <a className="text-primary underline" href={application.jobUrl} rel="noopener noreferrer" target="_blank">
+                    {application.jobUrl}<span className="sr-only"> (opens in a new tab)</span>
+                  </a>
+                ) : notSet}
+              </dd>
+            </div>
           </dl>
+          {application.notes ? (
+            <div className="grid gap-1 border-t border-border pt-3">
+              <h3 className="m-0 text-sm font-semibold text-muted-foreground">Notes</h3>
+              <p className="m-0 whitespace-pre-wrap wrap-anywhere">{application.notes}</p>
+            </div>
+          ) : null}
           <p className="m-0 text-sm text-muted-foreground">Times in {timeZoneLabel(tz)}.</p>
         </section>
 
@@ -81,7 +135,7 @@ export default async function ApplicationDetailPage({
           {reapplyAvailable ? (
             <div className="grid gap-2 border-t border-border pt-3">
               <p className="m-0 text-sm text-muted-foreground">Applying again? Re-applying creates a new attempt and keeps this one as history.</p>
-              <div><ButtonLink href={`/applications/${application.id}/reapply`} variant="primary">Re-apply</ButtonLink></div>
+              <div><ButtonLink icon="reapply" href={`/applications/${application.id}/reapply`} variant="primary">Re-apply</ButtonLink></div>
             </div>
           ) : null}
         </section>

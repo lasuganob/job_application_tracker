@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 import { ResetPasswordForm } from '@/features/auth/password-reset-forms';
 import { createClient } from '@/lib/supabase/server';
 
@@ -19,7 +19,7 @@ export default async function ResetPasswordPage() {
       ) : (
         <>
           <p className="auth-description">This reset link is invalid or has expired.</p>
-          <Link className="primary-button auth-submit" href="/forgot-password">Request a new link</Link>
+          <ButtonLink icon="email" variant="primary" className="auth-submit" href="/forgot-password">Request a new link</ButtonLink>
         </>
       )}
     </section>

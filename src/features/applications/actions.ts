@@ -19,21 +19,32 @@ import { applicationStatusLabels, isApplicationStatus } from './application-stat
 import { failureMessages, signedOutMessage } from './messages';
 import { validateApplicationDetails, validateCreateApplication } from './validation';
 
+export type ApplicationFormField = 'companyName' | 'roleTitle' | 'status' | 'source' | 'jobUrl' | 'priority' | 'notes' | 'resumeId';
+export type ApplicationFormValues = Record<ApplicationFormField, string>;
+
 export type ApplicationFormState = {
   status: 'idle' | 'error' | 'duplicates';
-  values?: { companyName: string; roleTitle: string; status?: string };
-  fieldErrors?: { companyName?: string; roleTitle?: string; status?: string };
+  /** What was submitted, so input survives validation errors and the duplicate-confirm round-trip. */
+  values?: ApplicationFormValues;
+  fieldErrors?: Partial<Record<ApplicationFormField, string>>;
   formError?: string;
   duplicates?: DuplicateMatch[];
 };
 
-function submittedValues(formData: FormData) {
+function submittedValues(formData: FormData): ApplicationFormValues {
   return {
     companyName: readText(formData, 'companyName'),
     roleTitle: readText(formData, 'roleTitle'),
     status: readText(formData, 'status'),
+    source: readText(formData, 'source'),
+    jobUrl: readText(formData, 'jobUrl'),
+    priority: readText(formData, 'priority'),
+    notes: readText(formData, 'notes'),
+    resumeId: readText(formData, 'resumeId'),
   };
 }
+
+const invalidResumeError = { resumeId: 'Choose a resume from the list.' };
 
 export async function createApplicationAction(_state: ApplicationFormState, formData: FormData): Promise<ApplicationFormState> {
   const values = submittedValues(formData);
@@ -46,6 +57,7 @@ export async function createApplicationAction(_state: ApplicationFormState, form
   const result = await createApplication(viewer, input.value, { confirmDuplicate: readText(formData, 'confirmDuplicate') === 'yes' });
   if (!result.ok) {
     if (result.error === 'duplicates') return { status: 'duplicates', values, duplicates: result.matches };
+    if (result.error === 'invalid-resume') return { status: 'error', values, fieldErrors: invalidResumeError };
     return { status: 'error', values, formError: failureMessages[result.error] };
   }
 
@@ -63,7 +75,10 @@ export async function updateApplicationAction(_state: ApplicationFormState, form
 
   const id = readText(formData, 'id');
   const result = await updateApplicationDetails(viewer, id, input.value);
-  if (!result.ok) return { status: 'error', values, formError: failureMessages[result.error] };
+  if (!result.ok) {
+    if (result.error === 'invalid-resume') return { status: 'error', values, fieldErrors: invalidResumeError };
+    return { status: 'error', values, formError: failureMessages[result.error] };
+  }
 
   revalidatePath('/', 'layout');
   redirect(`/applications/${result.data.id}?notice=updated`);

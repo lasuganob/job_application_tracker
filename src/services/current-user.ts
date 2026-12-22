@@ -37,6 +37,8 @@ export async function getActionViewer(): Promise<Viewer | null> {
 export type ViewerProfile = {
   fullName: string | null;
   timezone: string;
+  /** Object path in the avatars bucket, or null when there is no photo. */
+  avatarPath: string | null;
   /** True when the profile could not be read; timezone then falls back to the default. */
   loadFailed: boolean;
 };
@@ -45,17 +47,18 @@ export async function loadProfile(viewer: Viewer): Promise<ViewerProfile> {
   try {
     const { data, error } = await viewer.supabase
       .from('profiles')
-      .select('full_name, timezone')
+      .select('full_name, timezone, avatar_path')
       .eq('id', viewer.userId)
       .maybeSingle();
-    if (error) return { fullName: null, timezone: DEFAULT_TIMEZONE, loadFailed: true };
+    if (error) return { fullName: null, timezone: DEFAULT_TIMEZONE, avatarPath: null, loadFailed: true };
     return {
       fullName: data?.full_name?.trim() || null,
       timezone: isValidTimeZone(data?.timezone) ? data.timezone : DEFAULT_TIMEZONE,
+      avatarPath: data?.avatar_path ?? null,
       loadFailed: false,
     };
   } catch {
-    return { fullName: null, timezone: DEFAULT_TIMEZONE, loadFailed: true };
+    return { fullName: null, timezone: DEFAULT_TIMEZONE, avatarPath: null, loadFailed: true };
   }
 }
 

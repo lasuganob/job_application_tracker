@@ -69,7 +69,7 @@ export function ProfileForm({
         options={timezones.map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }))}
         required
       />
-      <div><SubmitButton pendingLabel="Saving…">Save profile</SubmitButton></div>
+      <div><SubmitButton icon="save" pendingLabel="Saving…">Save profile</SubmitButton></div>
     </form>
   );
 }
@@ -83,7 +83,7 @@ export function ChangePasswordForm() {
       <Feedback state={state} />
       <InputField autoComplete="new-password" error={state.fieldErrors?.password} id="new-password" label="New password" name="password" required type="password" />
       <InputField autoComplete="new-password" error={state.fieldErrors?.confirmPassword} id="confirm-new-password" label="Confirm new password" name="confirmPassword" required type="password" />
-      <div><SubmitButton pendingLabel="Changing…">Change password</SubmitButton></div>
+      <div><SubmitButton icon="password" pendingLabel="Changing…">Change password</SubmitButton></div>
     </form>
   );
 }

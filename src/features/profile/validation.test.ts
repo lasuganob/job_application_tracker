@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateNewPassword, validateProfile } from './validation';
+import { AVATAR_MAX_BYTES, validateAvatar, validateNewPassword, validateProfile } from './validation';
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -33,5 +33,23 @@ describe('validateNewPassword', () => {
     expect(validateNewPassword(form({ password: '', confirmPassword: '' })).ok).toBe(false);
     expect(validateNewPassword(form({ password: 'abc12345', confirmPassword: 'abc1234' })).ok).toBe(false);
     expect(validateNewPassword(form({ password: 'abc12345', confirmPassword: 'abc12345' }))).toEqual({ ok: true, value: { password: 'abc12345' } });
+  });
+});
+
+describe('validateAvatar', () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+
+  it('accepts a PNG of exactly 2 MB and rejects one byte more', () => {
+    expect(validateAvatar({ bytes: png, size: AVATAR_MAX_BYTES })).toEqual({ ok: true, value: { contentType: 'image/png', extension: 'png' } });
+    expect(validateAvatar({ bytes: png, size: AVATAR_MAX_BYTES + 1 })).toEqual({ ok: false, error: 'Choose an image that is 2 MB or smaller.' });
+  });
+
+  it('rejects SVG, whatever it is called', () => {
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
+    expect(validateAvatar({ bytes: svg, size: svg.length })).toEqual({ ok: false, error: 'Upload a PNG, JPEG, or WebP image.' });
+  });
+
+  it('rejects a missing file', () => {
+    expect(validateAvatar(null)).toEqual({ ok: false, error: 'Choose an image to upload.' });
   });
 });

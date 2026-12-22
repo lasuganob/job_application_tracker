@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <main className="auth-page">
       <div className="auth-topbar page-wrap">
         <Link className="brand" href="/">Application Tracker</Link>
-        <ThemeToggle />
+        <ThemeToggle showIcon />
       </div>
       <div className="auth-content">{children}</div>
     </main>

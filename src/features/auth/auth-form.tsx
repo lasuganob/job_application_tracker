@@ -1,5 +1,6 @@
 'use client';
 
+import { Button } from '@/components/ui/button';
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { signInAction, signUpAction, type AuthActionState } from '@/features/auth/actions';
@@ -77,9 +78,9 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
           {state.fieldErrors?.confirmPassword ? <span className="field-error" id="confirm-password-error">{state.fieldErrors.confirmPassword}</span> : null}
         </div>
       ) : null}
-      <button className="primary-button auth-submit" disabled={pending} type="submit">
+      <Button icon={isRegistration ? 'register' : 'signIn'} className="auth-submit" variant="primary" pending={pending} type="submit">
         {pending ? (isRegistration ? 'Creating account…' : 'Signing in…') : (isRegistration ? 'Create account' : 'Sign in')}
-      </button>
+      </Button>
       <p className="auth-switch">
         {isRegistration ? 'Already have an account?' : 'New here?'}{' '}
         <Link href={isRegistration ? '/sign-in' : '/register'}>

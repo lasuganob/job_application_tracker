@@ -14,7 +14,7 @@ export default function WorkspaceError({ error, retry }: { error: unknown; retry
       <div className="state-card surface" role="alert">
         <h1 className="text-2xl">Something went wrong</h1>
         <p>This page could not be displayed. Your saved data has not been changed.</p>
-        <Button onClick={() => retry()} variant="primary">Try again</Button>
+        <Button icon="reset" onClick={() => retry()} variant="primary">Try again</Button>
       </div>
     </main>
   );

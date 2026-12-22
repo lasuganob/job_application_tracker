@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 
 /**
  * Previous/next pagination that keeps the current query string.
@@ -20,11 +20,11 @@ export function Pagination({
   return (
     <nav aria-label={label} className="mt-4 flex flex-wrap items-center justify-between gap-3">
       {page > 1
-        ? <Link className="secondary-button" href={hrefForPage(page - 1)} rel="prev">Previous page</Link>
+        ? <ButtonLink icon="previous" href={hrefForPage(page - 1)} rel="prev">Previous page</ButtonLink>
         : <span aria-hidden="true" />}
       <p className="m-0 text-sm text-muted-foreground">Page {page} of {pageCount}</p>
       {page < pageCount
-        ? <Link className="secondary-button" href={hrefForPage(page + 1)} rel="next">Next page</Link>
+        ? <ButtonLink icon="next" href={hrefForPage(page + 1)} rel="next">Next page</ButtonLink>
         : <span aria-hidden="true" />}
     </nav>
   );

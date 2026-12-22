@@ -8,6 +8,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Profile photo: upload, replace, or remove a PNG/JPEG/WebP photo (up to 2 MB) on the Profile page. It replaces the initials in the sidebar and on the Profile page.
+- Preview PDF resumes in a dialog from Resumes or application details, with zoom, page navigation, and download.
 - Email/password registration and sign-in with Supabase Auth, confirmation callback handling, and sign-out.
 - Protected server-rendered dashboard with per-status counts, a recent applications list, and loading, empty, and error states.
 - Persisted System/Light/Dark theme preference and accessible responsive authentication/dashboard layouts.
@@ -22,8 +24,15 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Profile page for name and timezone, change password, and a forgot-password/reset flow that never reveals whether an email is registered.
 - Shared UI primitives (buttons, form fields, dialogs, empty/error states, skeletons, pagination) and route-level error and not-found pages.
 - Vitest test suite (`npm test`) for transitions, duplicate matching, reminder boundaries, date handling, and input validation.
+- Application details: source, job posting link, priority, and notes on each application, shown on the detail page; priority also appears in the applications list. Re-applying copies source, link, and priority.
+- Resumes page: upload PDF or Word (.docx) resumes up to 5 MB to private storage, download them, and delete them after confirmation. Choose the resume used on each application; applications keep a deleted resume's name, marked as deleted.
+- Installable Progressive Web App: web app manifest with app icons (including a maskable icon) generated at build time, iPhone home screen support, theme colors for light and dark, shortcuts to Add application and Follow-ups, and an offline page shown when there is no connection.
+- Companies: every application is linked to a company (existing applications are linked automatically). The Companies page lists them with search, sort, and pagination; each company has a page with its details, logo, and applications. Companies can be added, edited (renaming updates their applications), given a PNG/JPEG/WebP logo, and deleted when they have no applications.
 
 ### Changed
+- Added consistent Lucide icons to action buttons and a reduced-motion-aware loading indicator for pending submissions.
+- The application edit page now edits every detail, not only company and role. Interview meeting-link validation moved to a shared URL validator; its behavior is unchanged except that a link that becomes longer than the limit after normalization is now rejected.
+- The Companies placeholder page is replaced by real company records (supersedes the read-only companies plan).
 - Added collapsible navigation and blank workspaces for Dashboard, Applications, Follow-ups, Companies, and Reports.
 - The sidebar shows the account name (or email) and initials from the profile.
 - Light and dark palettes with distinct, AA-contrast status badge colors.
@@ -31,7 +40,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Moved branding and theme controls to the sidebar and added an account menu with Profile and Sign out. The collapsed sidebar keeps navigation icons and the avatar accessible.
 
 ### Fixed
-- Moved the sidebar toggle inside the header and kept profile and theme controls visible while scrolling on desktop, including when collapsed.
+- Application tables and mobile cards now show company logos or initials alongside company names, matching application details.
+- Moved the sidebar toggle just outside the sidebar?s right edge and defaulted mobile navigation to collapsed. Kept profile and theme controls visible while scrolling on desktop, including when collapsed.
 - Signed-in users could not read or save any data because the tables had no Data API grants; added explicit select/insert/update grants for `authenticated` (no delete, nothing for `anon`).
 - Local development registration now defaults to the configured local callback origin when `NEXT_PUBLIC_SITE_URL` is omitted.
 
@@ -39,6 +49,8 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `.env.local` is no longer tracked by git; `.env*.local` files are ignored.
 
 ### Security
+- The service worker never caches pages, Server Action or API responses, or Supabase data; it stores only the static offline page and hashed build assets, so no account data is kept on the device. `/sw.js` is served uncached with a same-origin-only Content Security Policy.
+- Uploaded files are identified from their content, not their name or browser-supplied type; renamed files and SVG logos are rejected. Resume and logo buckets are private, scoped to each user's folder, and served only through short-lived signed links.
 - Dashboard access and reads use the verified server-side Supabase user session and database RLS.
 - Authentication uses only the Supabase publishable key in browser/server clients; no service-role key is exposed.
 - New migrations enforce status transitions in the database, make status changes and other multi-step operations atomic, make activity history append-only, and prevent interviews and offers from being moved to another application.

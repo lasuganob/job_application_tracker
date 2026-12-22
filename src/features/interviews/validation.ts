@@ -1,5 +1,5 @@
 import { wallTimeToInstant } from '@/lib/utils/dates';
-import { hasErrors, optionalText, readText, type FieldErrors } from '@/lib/utils/form-data';
+import { hasErrors, optionalHttpUrl, optionalText, readText, type FieldErrors } from '@/lib/utils/form-data';
 
 export const interviewOutcomes = ['scheduled', 'completed', 'cancelled', 'no_show'] as const;
 export type InterviewOutcome = (typeof interviewOutcomes)[number];
@@ -28,20 +28,6 @@ export type InterviewInput = {
 
 export type InterviewField = keyof InterviewInput | 'outcome';
 
-/** Accepts only absolute http(s) URLs so a stored link can never run script when clicked. */
-export function parseMeetingUrl(value: string): { value: string | null; error?: string } {
-  const trimmed = value.trim();
-  if (!trimmed) return { value: null };
-  if (trimmed.length > INTERVIEW_LIMITS.url) return { value: trimmed, error: `Use ${INTERVIEW_LIMITS.url} characters or fewer.` };
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return { value: trimmed, error: 'Enter a link that starts with https:// or http://.' };
-    return { value: url.toString() };
-  } catch {
-    return { value: trimmed, error: 'Enter a full link, such as https://meet.example.com/abc.' };
-  }
-}
-
 export function validateInterview(
   formData: FormData,
   timeZone: string,
@@ -51,7 +37,7 @@ export function validateInterview(
   const interviewerName = optionalText(readText(formData, 'interviewerName'), INTERVIEW_LIMITS.interviewer);
   const location = optionalText(readText(formData, 'location'), INTERVIEW_LIMITS.location);
   const notes = optionalText(readText(formData, 'notes'), INTERVIEW_LIMITS.notes);
-  const meetingUrl = parseMeetingUrl(readText(formData, 'meetingUrl'));
+  const meetingUrl = optionalHttpUrl(readText(formData, 'meetingUrl'), INTERVIEW_LIMITS.url, 'https://meet.example.com/abc');
   const scheduledRaw = readText(formData, 'scheduledAt').trim();
   const scheduledAt = scheduledRaw ? wallTimeToInstant(scheduledRaw, timeZone) : null;
   const outcomeRaw = readText(formData, 'outcome');

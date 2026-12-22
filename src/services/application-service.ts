@@ -1,3 +1,9 @@
+import {
+  isApplicationPriority,
+  isApplicationSource,
+  type ApplicationPriority,
+  type ApplicationSource,
+} from '@/features/applications/application-details';
 import { activeStatuses, isApplicationStatus, type ApplicationStatus } from '@/features/applications/application-status';
 import { duplicateWindowStart, isPotentialDuplicate } from '@/features/applications/duplicates';
 import {
@@ -20,12 +26,22 @@ export type ApplicationSummary = {
   companyName: string;
   roleTitle: string;
   status: ApplicationStatus;
+  priority: ApplicationPriority | null;
   appliedAt: string | null;
   lastActivityAt: string;
   createdAt: string;
 };
 
+/** The resume an application used. A deleted resume keeps its file name (D6). */
+export type ApplicationResume = { id: string; fileName: string; contentType: string; deleted: boolean };
+
 export type ApplicationDetail = ApplicationSummary & {
+  source: ApplicationSource | null;
+  jobUrl: string | null;
+  notes: string | null;
+  resume: ApplicationResume | null;
+  companyId: string;
+  companyLogoPath: string | null;
   previousAttempt: AttemptLink | null;
   nextAttempt: AttemptLink | null;
 };
@@ -39,36 +55,45 @@ export type ServiceFailure =
   | 'invalid-transition'
   | 'applied-date-required'
   | 'already-reapplied'
+  | 'invalid-resume'
   | 'failed';
 
 export type ServiceResult<T> = { ok: true; data: T } | { ok: false; error: ServiceFailure };
 
-const summaryColumns = 'id, company_name, role_title, status, applied_at, last_activity_at, created_at';
+export const summaryColumns = 'id, company_name, role_title, status, priority, applied_at, last_activity_at, created_at';
 
-type SummaryRow = {
+/** Detail pages also need the longer fields, the resume used, and the linked company. */
+const listColumns = `${summaryColumns}, company:companies!applications_company_same_user_fkey(logo_path)`;
+const detailColumns = `${listColumns}, previous_application_id, source, job_url, notes, company_id,
+  resume:resumes!applications_resume_same_user_fkey(id, file_name, content_type, deleted_at)`;
+
+export type SummaryRow = {
   id: string;
   company_name: string;
   role_title: string;
   status: string;
+  priority: string | null;
   applied_at: string | null;
   last_activity_at: string;
   created_at: string;
 };
 
-function toSummary(row: SummaryRow): ApplicationSummary | null {
+export function toSummary(row: SummaryRow): ApplicationSummary | null {
   if (!isApplicationStatus(row.status)) return null;
   return {
     id: row.id,
     companyName: row.company_name,
     roleTitle: row.role_title,
     status: row.status,
+    // Unknown stored values show as not set instead of failing the whole page.
+    priority: isApplicationPriority(row.priority) ? row.priority : null,
     appliedAt: row.applied_at,
     lastActivityAt: row.last_activity_at,
     createdAt: row.created_at,
   };
 }
 
-function toSummaries(rows: SummaryRow[]): ApplicationSummary[] | null {
+export function toSummaries(rows: SummaryRow[]): ApplicationSummary[] | null {
   const result: ApplicationSummary[] = [];
   for (const row of rows) {
     const summary = toSummary(row);
@@ -83,7 +108,14 @@ const logFailure = (operation: string, error: unknown) => logServiceFailure('app
 /** Maps errors raised by the lifecycle database functions to service failures. */
 function rpcFailure(operation: string, error: { code?: string; message?: string }): ServiceFailure {
   if (error.code === 'P0002') return 'not-found';
+  // The only foreign key a caller can choose is the resume (applications_resume_same_user_fkey).
+  if (error.code === '23503') return 'invalid-resume';
   if (error.code === '23514') {
+    if (error.message?.includes('deleted resumes')) return 'invalid-resume';
+    if (error.message?.includes('linked to a company')) {
+      logFailure(operation, error);
+      return 'failed';
+    }
     if (error.message?.includes('later attempt')) return 'already-reapplied';
     if (error.message?.includes('applied_at')) return 'applied-date-required';
     return 'invalid-transition';
@@ -92,14 +124,14 @@ function rpcFailure(operation: string, error: { code?: string; message?: string 
   return 'failed';
 }
 
-export type ApplicationPage = { rows: ApplicationSummary[]; total: number; page: number; pageCount: number };
+export type ApplicationPage = { rows: (ApplicationSummary & { companyLogoPath: string | null })[]; total: number; page: number; pageCount: number };
 
 export async function listApplications(viewer: Viewer, params: ListParams): Promise<ServiceResult<ApplicationPage>> {
   try {
     const from = (params.page - 1) * APPLICATIONS_PAGE_SIZE;
     let query = viewer.supabase
       .from('applications')
-      .select(summaryColumns, { count: 'exact' })
+      .select(listColumns, { count: 'exact' })
       .eq('user_id', viewer.userId);
 
     if (params.q) {
@@ -127,7 +159,12 @@ export async function listApplications(viewer: Viewer, params: ListParams): Prom
     if (!rows) return { ok: false, error: 'failed' };
     return {
       ok: true,
-      data: { rows, total: count, page: params.page, pageCount: Math.ceil(count / APPLICATIONS_PAGE_SIZE) },
+      data: {
+        rows: rows.map((row, index) => ({ ...row, companyLogoPath: data[index].company?.logo_path ?? null })),
+        total: count,
+        page: params.page,
+        pageCount: Math.ceil(count / APPLICATIONS_PAGE_SIZE),
+      },
     };
   } catch (error) {
     logFailure('listApplications', error);
@@ -135,11 +172,13 @@ export async function listApplications(viewer: Viewer, params: ListParams): Prom
   }
 }
 
-async function loadSummary(viewer: Viewer, id: string): Promise<ServiceResult<ApplicationSummary & { previousApplicationId: string | null }>> {
+type LoadedApplication = Omit<ApplicationDetail, 'previousAttempt' | 'nextAttempt'> & { previousApplicationId: string | null };
+
+async function loadSummary(viewer: Viewer, id: string): Promise<ServiceResult<LoadedApplication>> {
   if (!isUuid(id)) return { ok: false, error: 'not-found' };
   const { data, error } = await viewer.supabase
     .from('applications')
-    .select(`${summaryColumns}, previous_application_id`)
+    .select(detailColumns)
     .eq('user_id', viewer.userId)
     .eq('id', id)
     .maybeSingle();
@@ -150,7 +189,19 @@ async function loadSummary(viewer: Viewer, id: string): Promise<ServiceResult<Ap
   if (!data) return { ok: false, error: 'not-found' };
   const summary = toSummary(data);
   if (!summary) return { ok: false, error: 'failed' };
-  return { ok: true, data: { ...summary, previousApplicationId: data.previous_application_id } };
+  return {
+    ok: true,
+    data: {
+      ...summary,
+      previousApplicationId: data.previous_application_id,
+      source: isApplicationSource(data.source) ? data.source : null,
+      jobUrl: data.job_url,
+      notes: data.notes,
+      resume: data.resume ? { id: data.resume.id, fileName: data.resume.file_name, contentType: data.resume.content_type, deleted: data.resume.deleted_at !== null } : null,
+      companyId: data.company_id,
+      companyLogoPath: data.company?.logo_path ?? null,
+    },
+  };
 }
 
 function toAttemptLink(row: { id: string; status: string; created_at: string } | null): AttemptLink | null {
@@ -190,7 +241,7 @@ export async function getApplication(viewer: Viewer, id: string): Promise<Servic
 /** Same user, active status, created within the rolling 30 days, normalized company and role match. */
 export async function findPotentialDuplicates(
   viewer: Viewer,
-  input: ApplicationDetailsInput,
+  input: Pick<ApplicationDetailsInput, 'companyName' | 'roleTitle'>,
   now = new Date(),
 ): Promise<ServiceResult<DuplicateMatch[]>> {
   try {
@@ -241,6 +292,12 @@ export async function createApplication(
       p_company_name: input.companyName,
       p_role_title: input.roleTitle,
       p_status: input.status,
+      // Omitted parameters default to null in the database function.
+      p_source: input.source ?? undefined,
+      p_job_url: input.jobUrl ?? undefined,
+      p_priority: input.priority ?? undefined,
+      p_notes: input.notes ?? undefined,
+      p_resume_id: input.resumeId ?? undefined,
     });
     if (error || !data) return { ok: false, error: error ? rpcFailure('createApplication', error) : 'failed' };
     return { ok: true, id: data.id };
@@ -250,7 +307,11 @@ export async function createApplication(
   }
 }
 
-/** Edits company and role only. Status, dates, and ownership are never changed here. */
+/**
+ * Edits details only. Status, dates, and ownership are never changed here, and editing details is
+ * not an activity (D3): last_activity_at is unchanged. The company link follows company_name
+ * through the applications_link_company trigger (D10).
+ */
 export async function updateApplicationDetails(
   viewer: Viewer,
   id: string,
@@ -260,15 +321,20 @@ export async function updateApplicationDetails(
   try {
     const { data, error } = await viewer.supabase
       .from('applications')
-      .update({ company_name: input.companyName, role_title: input.roleTitle })
+      .update({
+        company_name: input.companyName,
+        role_title: input.roleTitle,
+        source: input.source,
+        job_url: input.jobUrl,
+        priority: input.priority,
+        notes: input.notes,
+        resume_id: input.resumeId,
+      })
       .eq('user_id', viewer.userId)
       .eq('id', id)
       .select('id')
       .maybeSingle();
-    if (error) {
-      logFailure('updateApplicationDetails', error);
-      return { ok: false, error: 'failed' };
-    }
+    if (error) return { ok: false, error: rpcFailure('updateApplicationDetails', error) };
     if (!data) return { ok: false, error: 'not-found' };
     return { ok: true, data: { id: data.id } };
   } catch (error) {

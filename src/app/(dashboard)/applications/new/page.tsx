@@ -1,12 +1,27 @@
 import { WorkspacePage } from '@/components/layout/workspace-page';
 import { ApplicationForm } from '@/features/applications/application-form';
-import { getViewerProfile } from '@/services/current-user';
+import { listCompanyNames } from '@/services/company-service';
+import { getViewerProfile, requireViewer } from '@/services/current-user';
+import { listSelectableResumes } from '@/services/resume-service';
 
 export default async function NewApplicationPage() {
-  const profile = await getViewerProfile();
+  const viewer = await requireViewer();
+  const [profile, resumes, companyNames] = await Promise.all([
+    getViewerProfile(),
+    listSelectableResumes(viewer),
+    listCompanyNames(viewer),
+  ]);
   return (
     <WorkspacePage description="Track a role you’re considering or have already applied for." title="Add application">
-      <ApplicationForm mode="create" timeZone={profile.timezone} />
+      {!resumes.ok ? (
+        <p className="form-message form-warning mb-5" role="status">Your resumes couldn’t be loaded, so none can be chosen right now. You can add one later by editing the application.</p>
+      ) : null}
+      <ApplicationForm
+        companyNames={companyNames.ok ? companyNames.data : []}
+        mode="create"
+        resumes={resumes.ok ? resumes.data : []}
+        timeZone={profile.timezone}
+      />
     </WorkspacePage>
   );
 }

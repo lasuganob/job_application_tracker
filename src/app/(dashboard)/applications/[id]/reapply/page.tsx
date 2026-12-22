@@ -28,7 +28,7 @@ export default async function ReapplyPage({ params }: { params: Promise<{ id: st
               ? 'A newer attempt already exists. Re-apply from the latest attempt instead.'
               : `You can re-apply only from Rejected, Ghosted, or Archived. This application is ${applicationStatusLabels[application.status]}.`}
           </p>
-          <ButtonLink href={`/applications/${application.nextAttempt?.id ?? application.id}`} variant="primary">
+          <ButtonLink icon={application.nextAttempt ? 'forward' : 'back'} href={`/applications/${application.nextAttempt?.id ?? application.id}`} variant="primary">
             {application.nextAttempt ? 'Go to latest attempt' : 'Back to application'}
           </ButtonLink>
         </div>

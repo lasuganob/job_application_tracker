@@ -76,7 +76,7 @@ export async function RecentApplicationsSection() {
         <p className="form-message form-error mt-4" role="alert">Recent applications could not be loaded. Please refresh the page.</p>
       ) : result.data.length === 0 ? (
         <EmptyState
-          action={<ButtonLink href="/applications/new" variant="primary">Add application</ButtonLink>}
+          action={<ButtonLink icon="add" href="/applications/new" variant="primary">Add application</ButtonLink>}
           description="Applications you track will appear here. Start with a role you’re considering or one you’ve already applied for."
           title="Your list is ready when you are"
         />

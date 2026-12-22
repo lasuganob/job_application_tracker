@@ -68,7 +68,7 @@ export function LogActivityForm({
         name="description"
       />
       <div>
-        <SubmitButton pendingLabel="Logging…">Log activity</SubmitButton>
+        <SubmitButton icon="activity" pendingLabel="Logging…">Log activity</SubmitButton>
       </div>
     </form>
   );

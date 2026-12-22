@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useId, useRef, type ReactNode } from 'react';
-import { Button, type ButtonVariant } from './button';
+import { Button, type ButtonIconName, type ButtonVariant } from './button';
 import { SubmitButton } from './submit-button';
 
 /**
@@ -9,18 +9,29 @@ import { SubmitButton } from './submit-button';
  * (focus stays inside), Escape closes it, and focus returns to the trigger on close.
  */
 export function Dialog({
+  icon,
   triggerLabel,
+  triggerAccessibleLabel,
   triggerVariant = 'secondary',
   title,
   description,
   children,
   dialogRef: externalRef,
+  large = false,
+  headerActions,
+  onOpenChange,
 }: {
+  icon: ButtonIconName;
   triggerLabel: string;
+  /** A fuller name for screen readers when several triggers share the same visible label. Must start with the visible label. */
+  triggerAccessibleLabel?: string;
   triggerVariant?: ButtonVariant;
   title: string;
   description?: ReactNode;
   children: ReactNode;
+  large?: boolean;
+  headerActions?: ReactNode;
+  onOpenChange?: (open: boolean) => void;
   dialogRef?: React.RefObject<HTMLDialogElement | null>;
 }) {
   const internalRef = useRef<HTMLDialogElement>(null);
@@ -31,19 +42,32 @@ export function Dialog({
 
   return (
     <>
-      <Button ref={triggerRef} variant={triggerVariant} onClick={() => dialogRef.current?.showModal()}>
+      <Button icon={icon} aria-label={triggerAccessibleLabel} ref={triggerRef} variant={triggerVariant} onClick={() => {
+        dialogRef.current?.showModal();
+        onOpenChange?.(true);
+      }}>
         {triggerLabel}
       </Button>
       <dialog
         aria-describedby={description ? descriptionId : undefined}
         aria-labelledby={titleId}
-        className="dialog m-auto"
-        onClose={() => triggerRef.current?.focus()}
+        className={large
+          ? "dialog m-auto h-dvh max-h-dvh! w-full! max-w-full p-0! open:flex open:flex-col md:h-[85dvh] md:w-[85vw]!"
+          : "dialog m-auto"}
+        onClose={() => {
+          onOpenChange?.(false);
+          triggerRef.current?.focus({ preventScroll: true });
+        }}
         ref={dialogRef}
       >
-        <h2 id={titleId}>{title}</h2>
+        {headerActions ? (
+          <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
+            <h2 className="min-w-0 flex-auto truncate" id={titleId} title={title}>{title}</h2>
+            {headerActions}
+          </div>
+        ) : <h2 id={titleId}>{title}</h2>}
         {description ? <div className="mt-2 text-muted-foreground" id={descriptionId}>{description}</div> : null}
-        <div className="mt-4">{children}</div>
+        <div className={large ? "flex min-h-0 flex-1 flex-col" : "mt-4"}>{children}</div>
       </dialog>
     </>
   );
@@ -51,7 +75,7 @@ export function Dialog({
 
 /** Closes the dialog that contains it. */
 export function DialogCloseButton({ children }: { children: ReactNode }) {
-  return <Button onClick={(event) => event.currentTarget.closest('dialog')?.close()}>{children}</Button>;
+  return <Button icon="close" onClick={(event) => event.currentTarget.closest('dialog')?.close()}>{children}</Button>;
 }
 
 export type ConfirmActionState =
@@ -66,7 +90,9 @@ export const idleConfirmState: ConfirmActionState = { status: 'idle' };
  * the dialog stays open while pending, shows server errors inline, and closes only after success.
  */
 export function ConfirmDialog({
+  icon,
   triggerLabel,
+  triggerAccessibleLabel,
   triggerVariant = 'secondary',
   title,
   description,
@@ -77,7 +103,9 @@ export function ConfirmDialog({
   hiddenFields,
   onSuccess,
 }: {
+  icon: ButtonIconName;
   triggerLabel: string;
+  triggerAccessibleLabel?: string;
   triggerVariant?: ButtonVariant;
   title: string;
   description: ReactNode;
@@ -101,9 +129,11 @@ export function ConfirmDialog({
   return (
     <div>
       <Dialog
+        icon={icon}
         description={description}
         dialogRef={dialogRef}
         title={title}
+        triggerAccessibleLabel={triggerAccessibleLabel}
         triggerLabel={triggerLabel}
         triggerVariant={triggerVariant}
       >
@@ -112,7 +142,7 @@ export function ConfirmDialog({
             {state.status === 'error' ? <p className="form-message form-error m-0" role="alert">{state.message}</p> : null}
             <div className="flex flex-wrap justify-end gap-2">
               <DialogCloseButton>Cancel</DialogCloseButton>
-              <SubmitButton pendingLabel={pendingLabel} variant={confirmVariant}>{confirmLabel}</SubmitButton>
+              <SubmitButton icon={icon} pendingLabel={pendingLabel} variant={confirmVariant}>{confirmLabel}</SubmitButton>
             </div>
           </form>
       </Dialog>

@@ -6,7 +6,7 @@ export default function WorkspaceNotFound() {
       <div className="state-card surface">
         <h1 className="text-2xl">Not found</h1>
         <p>This item does not exist, or you do not have access to it.</p>
-        <ButtonLink href="/applications" variant="primary">Go to applications</ButtonLink>
+        <ButtonLink icon="applications" href="/applications" variant="primary">Go to applications</ButtonLink>
       </div>
     </main>
   );

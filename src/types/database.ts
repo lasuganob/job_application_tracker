@@ -56,12 +56,18 @@ export type Database = {
       applications: {
         Row: {
           applied_at: string | null
+          company_id: string
           company_name: string
           created_at: string
           id: string
+          job_url: string | null
           last_activity_at: string
+          notes: string | null
           previous_application_id: string | null
+          priority: string | null
+          resume_id: string | null
           role_title: string
+          source: string | null
           status: string
           updated_at: string
           user_id: string
@@ -69,29 +75,48 @@ export type Database = {
         ComputedFields: never
         Insert: {
           applied_at?: string | null
+          company_id: string
           company_name: string
           created_at?: string
           id?: string
+          job_url?: string | null
           last_activity_at?: string
+          notes?: string | null
           previous_application_id?: string | null
+          priority?: string | null
+          resume_id?: string | null
           role_title: string
+          source?: string | null
           status?: string
           updated_at?: string
           user_id: string
         }
         Update: {
           applied_at?: string | null
+          company_id?: string
           company_name?: string
           created_at?: string
           id?: string
+          job_url?: string | null
           last_activity_at?: string
+          notes?: string | null
           previous_application_id?: string | null
+          priority?: string | null
+          resume_id?: string | null
           role_title?: string
+          source?: string | null
           status?: string
           updated_at?: string
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "applications_company_same_user_fkey"
+            columns: ["company_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "user_id"]
+          },
           {
             foreignKeyName: "applications_previous_same_user_fkey"
             columns: ["previous_application_id", "user_id"]
@@ -99,7 +124,57 @@ export type Database = {
             referencedRelation: "applications"
             referencedColumns: ["id", "user_id"]
           },
+          {
+            foreignKeyName: "applications_resume_same_user_fkey"
+            columns: ["resume_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "resumes"
+            referencedColumns: ["id", "user_id"]
+          },
         ]
+      }
+      companies: {
+        Row: {
+          created_at: string
+          id: string
+          industry: string | null
+          linkedin_url: string | null
+          location: string | null
+          logo_path: string | null
+          name: string
+          summary: string | null
+          updated_at: string
+          user_id: string
+          website_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          industry?: string | null
+          linkedin_url?: string | null
+          location?: string | null
+          logo_path?: string | null
+          name: string
+          summary?: string | null
+          updated_at?: string
+          user_id: string
+          website_url?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          industry?: string | null
+          linkedin_url?: string | null
+          location?: string | null
+          logo_path?: string | null
+          name?: string
+          summary?: string | null
+          updated_at?: string
+          user_id?: string
+          website_url?: string | null
+        }
+        Relationships: []
       }
       interviews: {
         Row: {
@@ -217,6 +292,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_path: string | null
           avatar_url: string | null
           created_at: string
           full_name: string | null
@@ -226,6 +302,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar_path?: string | null
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
@@ -234,12 +311,47 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          avatar_path?: string | null
           avatar_url?: string | null
           created_at?: string
           full_name?: string | null
           id?: string
           timezone?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      resumes: {
+        Row: {
+          content_type: string
+          created_at: string
+          deleted_at: string | null
+          file_name: string
+          id: string
+          size_bytes: number
+          storage_path: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_type: string
+          created_at?: string
+          deleted_at?: string | null
+          file_name: string
+          id?: string
+          size_bytes: number
+          storage_path: string
+          user_id: string
+        }
+        Update: {
+          content_type?: string
+          created_at?: string
+          deleted_at?: string | null
+          file_name?: string
+          id?: string
+          size_bytes?: number
+          storage_path?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -252,12 +364,18 @@ export type Database = {
         Args: { p_application_id: string; p_to_status: string }
         Returns: {
           applied_at: string | null
+          company_id: string
           company_name: string
           created_at: string
           id: string
+          job_url: string | null
           last_activity_at: string
+          notes: string | null
           previous_application_id: string | null
+          priority: string | null
+          resume_id: string | null
           role_title: string
+          source: string | null
           status: string
           updated_at: string
           user_id: string
@@ -270,15 +388,30 @@ export type Database = {
         }
       }
       create_application: {
-        Args: { p_company_name: string; p_role_title: string; p_status: string }
+        Args: {
+          p_company_name: string
+          p_job_url?: string
+          p_notes?: string
+          p_priority?: string
+          p_resume_id?: string
+          p_role_title: string
+          p_source?: string
+          p_status: string
+        }
         Returns: {
           applied_at: string | null
+          company_id: string
           company_name: string
           created_at: string
           id: string
+          job_url: string | null
           last_activity_at: string
+          notes: string | null
           previous_application_id: string | null
+          priority: string | null
+          resume_id: string | null
           role_title: string
+          source: string | null
           status: string
           updated_at: string
           user_id: string
@@ -298,12 +431,18 @@ export type Database = {
         Args: { p_previous_application_id: string }
         Returns: {
           applied_at: string | null
+          company_id: string
           company_name: string
           created_at: string
           id: string
+          job_url: string | null
           last_activity_at: string
+          notes: string | null
           previous_application_id: string | null
+          priority: string | null
+          resume_id: string | null
           role_title: string
+          source: string | null
           status: string
           updated_at: string
           user_id: string

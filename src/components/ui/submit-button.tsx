@@ -1,17 +1,19 @@
 'use client';
 
 import { useFormStatus } from 'react-dom';
-import { Button, type ButtonVariant } from './button';
+import { Button, type ButtonIconName, type ButtonVariant } from './button';
 
 /** Submit button that reflects its parent form's pending state and blocks duplicate submissions. */
 export function SubmitButton({
   children,
+  icon,
   pendingLabel,
   variant = 'primary',
   className,
   name,
   value,
 }: {
+  icon: ButtonIconName;
   children: React.ReactNode;
   pendingLabel: string;
   variant?: ButtonVariant;
@@ -23,6 +25,7 @@ export function SubmitButton({
   return (
     <Button
       className={className}
+      icon={icon}
       name={name}
       pending={pending}
       pendingLabel={pendingLabel}

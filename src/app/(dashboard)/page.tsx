@@ -24,7 +24,7 @@ export default async function DashboardPage({
 
   return (
     <WorkspacePage
-      actions={<ButtonLink href="/applications/new" variant="primary">Add application</ButtonLink>}
+      actions={<ButtonLink icon="add" href="/applications/new" variant="primary">Add application</ButtonLink>}
       description="A clear view of the opportunities you’re tracking."
       eyebrow="Your job search"
       title={`Good to see you, ${name}`}

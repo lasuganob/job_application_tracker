@@ -1,5 +1,6 @@
 'use client';
 
+import { Button, ButtonIcon } from '@/components/ui/button';
 import Link from 'next/link';
 import { useActionState } from 'react';
 import { requestPasswordResetAction, resetPasswordAction, type PasswordResetState } from './actions';
@@ -15,7 +16,7 @@ export function ForgotPasswordForm() {
         <p className="form-message form-success m-0" role="status">
           If an account exists for {state.email}, we’ve sent a link to reset its password. Check your email.
         </p>
-        <p className="auth-switch"><Link href="/sign-in">Back to sign in</Link></p>
+        <p className="auth-switch"><Link className="inline-flex items-center gap-2" href="/sign-in"><ButtonIcon name="back" />Back to sign in</Link></p>
       </div>
     );
   }
@@ -38,10 +39,10 @@ export function ForgotPasswordForm() {
         />
         {state.fieldErrors?.email ? <span className="field-error" id="email-error">{state.fieldErrors.email}</span> : null}
       </div>
-      <button className="primary-button auth-submit" disabled={pending} type="submit">
+      <Button icon="email" className="auth-submit" variant="primary" pending={pending} type="submit">
         {pending ? 'Sending…' : 'Send reset link'}
-      </button>
-      <p className="auth-switch"><Link href="/sign-in">Back to sign in</Link></p>
+      </Button>
+      <p className="auth-switch"><Link className="inline-flex items-center gap-2" href="/sign-in"><ButtonIcon name="back" />Back to sign in</Link></p>
     </form>
   );
 }
@@ -79,9 +80,9 @@ export function ResetPasswordForm() {
         />
         {state.fieldErrors?.confirmPassword ? <span className="field-error" id="confirm-password-error">{state.fieldErrors.confirmPassword}</span> : null}
       </div>
-      <button className="primary-button auth-submit" disabled={pending} type="submit">
+      <Button icon="password" className="auth-submit" variant="primary" pending={pending} type="submit">
         {pending ? 'Saving…' : 'Set new password'}
-      </button>
+      </Button>
     </form>
   );
 }

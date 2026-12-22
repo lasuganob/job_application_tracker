@@ -37,6 +37,7 @@ export function StatusActions({
             const label = applicationStatusLabels[to];
             return (
               <ConfirmDialog
+                icon={to === 'archived' ? 'archive' : 'status'}
                 action={changeStatusAction}
                 confirmLabel={`Change to ${label}`}
                 description={

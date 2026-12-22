@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 import { useActionState, useEffect, useRef } from 'react';
 import { SubmitButton } from '@/components/ui/submit-button';
 import { formatDate } from '@/lib/utils/dates';
@@ -28,9 +28,9 @@ export function ReapplyForm({ applicationId, timeZone }: { applicationId: string
       </div>
       <div className="flex flex-wrap gap-2">
         {state.status === 'duplicates'
-          ? <SubmitButton name="confirmDuplicate" pendingLabel="Re-applying…" value="yes">Re-apply anyway</SubmitButton>
-          : <SubmitButton pendingLabel="Re-applying…">Re-apply</SubmitButton>}
-        <Link className="secondary-button" href={`/applications/${applicationId}`}>Cancel</Link>
+          ? <SubmitButton icon="reapply" name="confirmDuplicate" pendingLabel="Re-applying…" value="yes">Re-apply anyway</SubmitButton>
+          : <SubmitButton icon="reapply" pendingLabel="Re-applying…">Re-apply</SubmitButton>}
+        <ButtonLink icon="close" href={`/applications/${applicationId}`}>Cancel</ButtonLink>
       </div>
     </form>
   );

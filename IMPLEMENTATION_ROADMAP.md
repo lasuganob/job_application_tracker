@@ -63,7 +63,7 @@ Each decision blocks the phases listed. Record each answer in the owning documen
 | D9 | Test runner. | Approve Vitest as a dev dependency for pure domain logic. Keep RLS checks as SQL or scripted tests against local Supabase. | 2 onward | `IMPLEMENTATION_GUIDELINES.md` |
 | D10 | Input validation approach. No schema library is installed. | Hand-written type guards (the pattern in `dashboard-service.ts`), unless Zod is approved. | 2 onward | `AGENTS.md` |
 | D11 | Light/Dark palette and status colors. | Owner picks a palette that meets the color families in `UI_UX_STANDARDS.md` §3.3 and WCAG AA contrast. | 1 (visual polish), all UI | `UI_UX_STANDARDS.md` |
-| D12 | Companies page model. There is no companies table. | Derive a read-only view by grouping applications on normalized `company_name` (trim + lowercase, as in the duplicate rule). Otherwise remove the nav item. | 8 | `business_logic.md` |
+| D12 | **Superseded 2026-12-22 by `APPLICATION_DETAILS_PLAN.md` D9 (companies are real records).** Companies page model. There is no companies table. | Derive a read-only view by grouping applications on normalized `company_name` (trim + lowercase, as in the duplicate rule). Otherwise remove the nav item. | 8 | `business_logic.md` |
 | D13 | Report metric definitions. | See Phase 9 candidates; none ship until approved. | 9 | `business_logic.md` |
 | D14 | Side effects of offer decisions. | On `offer → accepted/declined`, set `decision_at` on the most recent offer if it is empty. | 5 | `business_logic.md` |
 
@@ -203,6 +203,8 @@ Unresolved items that remain unresolved, and therefore stay unimplemented: archi
 - Label every metric with its scope. No charts unless approved with text equivalents.
 
 ## Phase 8: Companies
+
+**Superseded** by `APPLICATION_DETAILS_PLAN.md` Phase 3 (companies are real, editable records; see `business_logic.md` §12). The original read-only plan below is kept for history only.
 
 **Blocked by:** D12.
 

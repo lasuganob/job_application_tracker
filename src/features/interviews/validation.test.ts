@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseMeetingUrl, validateInterview } from './validation';
+import { validateInterview } from './validation';
 
 function form(values: Record<string, string>) {
   const data = new FormData();
   for (const [key, value] of Object.entries(values)) data.set(key, value);
   return data;
 }
-
-describe('parseMeetingUrl', () => {
-  it.each(['https://meet.example.com/abc', 'http://example.com'])('accepts %s', (url) => {
-    expect(parseMeetingUrl(url).error).toBeUndefined();
-  });
-
-  it.each(['javascript:alert(1)', 'data:text/html,hi', 'ftp://example.com', 'meet.example.com', 'not a url'])('rejects %s', (url) => {
-    expect(parseMeetingUrl(url).error).toBeTruthy();
-  });
-
-  it('treats blank as not provided', () => {
-    expect(parseMeetingUrl('   ')).toEqual({ value: null });
-  });
-});
 
 describe('validateInterview', () => {
   it('accepts an interview with only optional fields blank and defaults the outcome to scheduled', () => {
@@ -43,6 +29,19 @@ describe('validateInterview', () => {
     const result = validateInterview(form({ outcome }), 'UTC', { requireOutcome: true });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.fieldErrors.outcome).toBeTruthy();
+  });
+
+  it('keeps a valid meeting link and treats a blank one as not provided', () => {
+    const withLink = validateInterview(form({ meetingUrl: ' https://meet.example.com/abc ' }), 'UTC', { requireOutcome: false });
+    expect(withLink.ok && withLink.value.meetingUrl).toBe('https://meet.example.com/abc');
+    const blank = validateInterview(form({ meetingUrl: '   ' }), 'UTC', { requireOutcome: false });
+    expect(blank.ok && blank.value.meetingUrl).toBeNull();
+  });
+
+  it.each(['data:text/html,hi', 'ftp://example.com', 'meet.example.com'])('rejects meeting link %s', (meetingUrl) => {
+    const result = validateInterview(form({ meetingUrl }), 'UTC', { requireOutcome: false });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.fieldErrors.meetingUrl).toBeTruthy();
   });
 
   it('rejects malformed times and unsafe links', () => {

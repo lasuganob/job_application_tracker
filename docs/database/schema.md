@@ -36,7 +36,8 @@ One profile row is created automatically for each new Auth user by a database tr
 |---|---|---:|---|---|
 | `id` | `uuid` | No | PK; FK to `auth.users(id)` with `ON DELETE CASCADE` | Same UUID as the Auth user |
 | `full_name` | `text` | Yes | — | User's display name |
-| `avatar_url` | `text` | Yes | — | URL of the user's avatar |
+| `avatar_path` | `text` | Yes | Unique; must start with `<id>/` | Object path of the profile photo in the `avatars` bucket (`20261222162742_add_profile_photos.sql`) |
+| `avatar_url` | `text` | Yes | — | Legacy. Filled from signup metadata by the signup trigger; not read or shown by the app (`PROFILE_PHOTO_PLAN.md`, P1). Not dropped. |
 | `timezone` | `text` | No | `Asia/Manila` | IANA timezone used for calendar-based application rules and date display |
 | `created_at` | `timestamptz` | No | `now()` | Profile creation time |
 | `updated_at` | `timestamptz` | No | `now()` | Last profile update time |
@@ -56,11 +57,17 @@ One row represents one application attempt for a particular company and role. Re
 | `id` | `uuid` | No | PK; `gen_random_uuid()` | Application attempt ID |
 | `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner |
 | `previous_application_id` | `uuid` | Yes | FK to `applications(id)` with `ON DELETE SET NULL` | Immediately preceding attempt, when this is a re-application |
-| `company_name` | `text` | No | Must not be blank after trimming | Company name as entered |
+| `company_id` | `uuid` | No | FK `(company_id, user_id)` to `companies(id, user_id)`, `ON DELETE NO ACTION`; set by trigger | Linked company (Section 4.6) |
+| `company_name` | `text` | No | Must not be blank after trimming | Company name as entered; kept equal to the linked company's name on rename |
 | `role_title` | `text` | No | Must not be blank after trimming | Job title as entered |
 | `status` | `text` | No | Default `wishlist`; CHECK constraint | Current application status |
 | `applied_at` | `timestamptz` | Yes | — | Submission time; null until submitted |
 | `last_activity_at` | `timestamptz` | No | `now()` | Most recent recorded activity time |
+| `source` | `text` | Yes | CHECK constraint when present | Where the job was found |
+| `job_url` | `text` | Yes | At most 2048 characters; must start with `http://` or `https://` | Job posting link |
+| `priority` | `text` | Yes | CHECK constraint when present | `high`, `medium`, or `low` |
+| `notes` | `text` | Yes | At most 5000 characters | Free-form notes about this attempt |
+| `resume_id` | `uuid` | Yes | FK `(resume_id, user_id)` to `resumes(id, user_id)` with `ON DELETE SET NULL (resume_id)` | Resume sent with this attempt (Section 4.5) |
 | `created_at` | `timestamptz` | No | `now()` | Attempt creation time |
 | `updated_at` | `timestamptz` | No | `now()` | Last row update time |
 
@@ -79,6 +86,8 @@ Allowed `status` values are exactly:
 The database CHECK constraint enforces the allowed values. The application's trusted server-side domain layer enforces the permitted transition graph. A direct status update that bypasses domain validation is not an approved application operation.
 
 `previous_application_id` must refer to an application owned by the same user. An application cannot refer to itself. The relationship is optional and links each re-application attempt to the immediately previous attempt.
+
+Allowed `source` values are exactly `linkedin`, `indeed`, `mynimo`, `glassdoor`, `jobstreet`, `company_website`, `referral`, and `other`. `source`, `job_url`, `priority`, and `notes` are optional with no default (added by `20261222093140_add_application_details.sql`; all three applied to the hosted project on 2026-12-22 with owner approval). `resume_id` was added by `20261222093147_add_resumes.sql` and `company_id` by `20261222093153_add_companies.sql`, which backfilled it for existing rows.
 
 ### 4.2 `public.application_activities`
 
@@ -142,6 +151,53 @@ Each row represents an offer received for an application attempt. An application
 
 The application status (`offer`, `accepted`, or `declined`) remains on `applications.status`. The offer row stores the details of the offer itself.
 
+### 4.5 `public.resumes`
+
+Added by `20261222093147_add_resumes.sql` (applied to the hosted project on 2026-12-22 with owner approval). Each row is one uploaded resume file. Resumes can be added and deleted only; deleting is a soft delete so applications that used the resume keep its file name.
+
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; `gen_random_uuid()` | Resume ID (the application supplies it so the Storage path can use it) |
+| `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner |
+| `file_name` | `text` | No | 1–255 characters after trimming | Sanitized original file name, shown to the user |
+| `storage_path` | `text` | No | Unique; must start with `<user_id>/` | Object path in the `resumes` bucket |
+| `content_type` | `text` | No | `application/pdf` or `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | Type detected from the file content |
+| `size_bytes` | `integer` | No | 1 to 5242880 | File size |
+| `deleted_at` | `timestamptz` | Yes | — | Set when the user deletes the resume; the file is removed from Storage |
+| `created_at` | `timestamptz` | No | `now()` | Upload time |
+
+`(id, user_id)` is unique to support the owner-matched foreign key from `applications`. The `resumes_enforce_immutability` trigger permits exactly one kind of update: setting `deleted_at` from null to a value. Renaming, replacing, and undeleting are rejected (`23514`).
+
+### 4.6 `public.companies`
+
+Added by `20261222093153_add_companies.sql` (applied to the hosted project on 2026-12-22 with owner approval). Each row is a company the user applies to or is considering. Every application is linked to one company.
+
+| Column | Type | Null | Default / constraint | Description |
+|---|---|---:|---|---|
+| `id` | `uuid` | No | PK; `gen_random_uuid()` | Company ID |
+| `user_id` | `uuid` | No | FK to `auth.users(id)` with `ON DELETE CASCADE` | Owner |
+| `name` | `text` | No | 1–200 characters after trimming; unique per user after trimming and lowercasing | Company name |
+| `website_url` | `text` | Yes | At most 2048 characters; `http(s)://` | Company website |
+| `linkedin_url` | `text` | Yes | At most 2048 characters; `http(s)://` | LinkedIn page |
+| `industry` | `text` | Yes | At most 100 characters | Industry |
+| `location` | `text` | Yes | At most 200 characters | Location |
+| `summary` | `text` | Yes | At most 5000 characters | Background summary |
+| `logo_path` | `text` | Yes | Unique; must start with `<user_id>/` | Object path in the `company-logos` bucket |
+| `created_at` | `timestamptz` | No | `now()` | Row creation time |
+| `updated_at` | `timestamptz` | No | `now()` | Last row update time |
+
+Company triggers:
+
+| Trigger | Table | Behavior |
+|---|---|---|
+| `applications_link_company` | `applications` (before insert, or update of `company_name` or `company_id`) | Creates the user's company named `btrim(company_name)` if none matches after trimming and lowercasing, then sets `company_id` to the matching company. The link is always derived from the name, so a direct write cannot leave an application unlinked or point it at a differently named company. Security invoker. |
+| `companies_propagate_name` | `companies` (after update of `name`, when it changed) | Sets `company_name` on every linked application in the same transaction; the linking trigger resolves each back to the same company. |
+| `companies_set_updated_at` | `companies` (before update) | Maintains `updated_at`. |
+
+Renaming a company to a name that normalizes to another of the user's companies fails on `companies_user_normalized_name_key` (`23505`). Changing an application's company name to a different company relinks it; the previous company is kept even if it has no applications left.
+
+Backfill: the migration created one company per user and normalized `company_name`, spelled as in that group's most recently created application, linked every existing application, and then made `company_id` NOT NULL. The backfill changed existing applications' `updated_at` but not their status, dates, or activities.
+
 ## 5. Relationships and Ownership
 
 ```text
@@ -150,7 +206,15 @@ auth.users (Supabase-managed)
   ├── public.applications             one-to-many
   ├── public.application_activities   one-to-many
   ├── public.interviews                one-to-many
-  └── public.offers                    one-to-many
+  ├── public.offers                    one-to-many
+  ├── public.resumes                   one-to-many
+  └── public.companies                 one-to-many
+
+public.companies
+  └── public.applications              one-to-many (every application has exactly one company)
+
+public.resumes
+  └── public.applications              one-to-many (optional resume_id)
 
 public.applications
   ├── public.applications              self-reference for re-application history
@@ -159,7 +223,7 @@ public.applications
   └── public.offers                    one-to-many
 ```
 
-Every child row's `user_id` must equal the `user_id` of its parent application. This is enforced with a composite foreign key from `(application_id, user_id)` to a unique `(id, user_id)` key on `applications`. The same ownership rule applies to `previous_application_id`.
+Every child row's `user_id` must equal the `user_id` of its parent application. This is enforced with a composite foreign key from `(application_id, user_id)` to a unique `(id, user_id)` key on `applications`. The same ownership rule applies to `previous_application_id`, `resume_id` (to `resumes(id, user_id)`), and `company_id` (to `companies(id, user_id)`), so an application can never use another user's resume or company.
 
 Foreign-key deletion behavior is fixed as follows:
 
@@ -167,6 +231,8 @@ Foreign-key deletion behavior is fixed as follows:
 - Deleting an application attempt cascades to its activities, interviews, and offers.
 - Deleting an application attempt sets `previous_application_id` to null on any later attempt that referenced it.
 - The application UI does not expose hard deletion of individual application attempts. Users use `archived` to remove an item from active workflows.
+- Deleting a company that still has applications fails (`applications_company_same_user_fkey` is `ON DELETE NO ACTION`, SQLSTATE `23503`). `NO ACTION` rather than `RESTRICT` is deliberate: the check runs at the end of the statement, so deleting an Auth user, which cascades to both companies and applications, cannot fail on the order of the cascades.
+- Resumes are never hard-deleted by users. If a resume row is removed (only when its Auth user is deleted), `resume_id` is set to null on applications that used it.
 
 ## 6. Indexes and Integrity Constraints
 
@@ -184,8 +250,13 @@ Create the following indexes and constraints:
 - `interviews(user_id, application_id)`.
 - `offers(application_id)`.
 - `offers(user_id, application_id)`.
+- `applications(user_id, resume_id)` where `resume_id` is not null.
+- `applications(user_id, company_id)`.
+- `resumes(user_id, created_at DESC)` where `deleted_at` is null; `resumes(storage_path)` unique; `resumes(id, user_id)` unique.
+- `companies(user_id, lower(btrim(name)))` unique (one company per normalized name); `companies(logo_path)` unique; `companies(id, user_id)` unique.
 - Non-empty trimmed values for `applications.company_name` and `applications.role_title`.
-- Valid status, activity type, interview outcome, and compensation period values as defined above.
+- Valid status, activity type, interview outcome, compensation period, application source, and priority values as defined above.
+- Length and `http(s)://` checks on `applications.job_url`, `applications.notes`, and the optional `companies` columns; resume content type and size checks.
 - Non-negative offer compensation amounts when present.
 - Same-user ownership checks for all parent-child and previous-attempt relationships.
 
@@ -193,16 +264,18 @@ The duplicate guard is application logic, not a unique database constraint: befo
 
 ## 7. Row-Level Security
 
-Enable RLS on `public.profiles`, `public.applications`, `public.application_activities`, `public.interviews`, and `public.offers`.
+Enable RLS on `public.profiles`, `public.applications`, `public.application_activities`, `public.interviews`, `public.offers`, `public.resumes`, and `public.companies`.
 
 Policies enforce the following rules:
 
 - `profiles`: authenticated users may select and update only the row where `id = auth.uid()`. Inserts are performed by the signup trigger. No client delete policy is provided.
 - `applications`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()`. Updates cannot change `user_id`. No client delete policy is provided.
 - `application_activities`, `interviews`, and `offers`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()` and the referenced application belongs to the same user. Updates cannot change `user_id` or `application_id` (enforced by triggers; see Section 10). Activities cannot be updated at all. No client delete policy is provided.
+- `resumes`: authenticated users may select, insert, and update only rows where `user_id = auth.uid()`. The only permitted update is the soft delete (Section 4.5). No client delete policy is provided.
+- `companies`: authenticated users may select, insert, update, and delete only rows where `user_id = auth.uid()`. A delete still fails while applications are linked (Section 5).
 - Unauthenticated access is denied.
 
-Table privileges: the project does not auto-expose new `public` tables to the Data API roles, so privileges are granted explicitly (`20261221162430_grant_authenticated_table_access.sql`). `authenticated` has `SELECT, UPDATE` on `profiles` and `SELECT, INSERT, UPDATE` on `applications`, `application_activities`, `interviews`, and `offers`. No role has `DELETE`, and `anon` has no table privileges. Any new table needs its own explicit grants in its migration.
+Table privileges: the project does not auto-expose new `public` tables to the Data API roles, so privileges are granted explicitly (`20261221162430_grant_authenticated_table_access.sql`). `authenticated` has `SELECT, UPDATE` on `profiles` and `SELECT, INSERT, UPDATE` on `applications`, `application_activities`, `interviews`, and `offers`. `resumes` has `SELECT, INSERT, UPDATE` (no `DELETE`; deleting a resume is a soft delete). `companies` has `SELECT, INSERT, UPDATE, DELETE`: it is the **only table with a client `DELETE` grant**. No other table grants `DELETE`, and `anon` has no table privileges. Any new table needs its own explicit grants in its migration.
 
 The database constraints and RLS policies are mandatory security boundaries. Filtering records in the UI is not authorization. Test policies using at least two distinct authenticated users, including cross-user parent/child access attempts.
 
@@ -242,6 +315,9 @@ Added by `20261221154241_protect_child_rows.sql` and `20261221154249_application
 | `applications_enforce_lifecycle` | `applications` (before insert/update) | New rows must start as `wishlist` or `applied`. A status change must follow the transition graph in `business_logic.md` section 1 (re-application is not an in-place transition). Leaving `applied` for any status except `archived` requires `applied_at`. |
 | `application_activities_prevent_update` | `application_activities` (before update) | Rejects every update; activity history is append-only. |
 | `interviews_prevent_reparenting`, `offers_prevent_reparenting` | `interviews`, `offers` (before update) | Rejects changes to `user_id` or `application_id`. |
+| `resumes_enforce_immutability` | `resumes` (before update) | Only `deleted_at` may change, and only from null to a value. |
+| `applications_check_resume` | `applications` (before insert, or update of `resume_id`) | Rejects newly selecting a deleted resume (`23514`). An unchanged reference to an already-deleted resume stays valid, so older applications can still be edited. |
+| `applications_link_company`, `companies_propagate_name` | see Section 4.6 | Company linking and rename propagation. |
 
 Trigger functions raise SQLSTATE `23514` for rule violations and `42501` for forbidden changes.
 
@@ -252,10 +328,27 @@ All are `security invoker` (RLS applies), use an empty `search_path`, and are ex
 | Function | Purpose |
 |---|---|
 | `is_allowed_status_transition(from, to)` | The transition graph, used by the trigger and functions below. |
-| `create_application(company, role, status)` | Inserts an application; when `status = 'applied'`, also inserts `application_submitted` (which sets `applied_at`). |
+| `create_application(company, role, status, source, job_url, priority, notes, resume_id)` | Inserts an application; the last five parameters are optional and default to null. When `status = 'applied'`, also inserts `application_submitted` (which sets `applied_at`). The company link is set by `applications_link_company`. Signature replaced twice: the three-argument version was dropped by `20261222093140_add_application_details.sql` and the seven-argument version by `20261222093147_add_resumes.sql`. |
 | `change_application_status(id, to_status)` | Locks the row, validates the transition, updates status, inserts `status_changed`; inserts `application_submitted` when moving to `applied`; on `accepted`/`declined` sets `decision_at` on the most recent offer if empty. |
-| `reapply_application(previous_id)` | From `rejected`/`ghosted`/`archived` only, and only when no later attempt exists: inserts a new `applied` attempt linked by `previous_application_id` and its `application_submitted` activity. The previous attempt is not modified. |
+| `reapply_application(previous_id)` | From `rejected`/`ghosted`/`archived` only, and only when no later attempt exists: inserts a new `applied` attempt linked by `previous_application_id` and its `application_submitted` activity. Copies `company_name`, `role_title`, `source`, `job_url`, and `priority`; `notes` and `resume_id` start empty. The previous attempt is not modified. |
 | `schedule_interview(application_id, ...)` | Inserts an interview and an `interview_scheduled` activity. Does not change status. |
 | `update_interview(interview_id, ..., outcome)` | Updates an interview; the first change to `completed` inserts `interview_completed`. |
 
 Functions raise `P0002` when the application or interview does not exist for the current user, and `23514` for rule violations.
+
+Editing an application's details (`company_name`, `role_title`, `source`, `job_url`, `priority`, `notes`, `resume_id`) is a plain user-scoped update. It inserts no activity, and `last_activity_at` is changed only by `sync_application_activity`, so it does not change.
+
+## 11. Storage
+
+Added by `20261222093147_add_resumes.sql` and `20261222093153_add_companies.sql` (applied to the hosted project on 2026-12-22 with owner approval), and `20261222162742_add_profile_photos.sql` (applied to the hosted project on 2026-12-23 with owner approval). Not yet exercised by automated database tests (no local Supabase stack).
+
+| Bucket | Public | Size limit | Allowed types | Object path |
+|---|---|---|---|---|
+| `resumes` | No | 5 MB | `application/pdf`, `application/vnd.openxmlformats-officedocument.wordprocessingml.document` | `<user_id>/<resume_id>.pdf` or `.docx` |
+| `company-logos` | No | 1 MB | `image/png`, `image/jpeg`, `image/webp` | `<user_id>/<company_id>/<uuid>.png` (or `.jpg`, `.webp`) |
+| `avatars` | No | 2 MB | `image/png`, `image/jpeg`, `image/webp` | `<user_id>/<uuid>.png` (or `.jpg`, `.webp`) |
+
+Policies on `storage.objects` for `authenticated`, per bucket: `SELECT` (needed for signed URLs), `INSERT`, and `DELETE`, each requiring `bucket_id` to match and the first folder of the object name to equal `auth.uid()`. There is no `UPDATE` policy: files are never overwritten; a new logo or photo gets a new path. All buckets are private: files are served only through short-lived signed URLs (60 seconds for resume downloads, 1 hour for logos and profile photos) created with the user's own session, never the service-role key.
+
+The application, not the database, removes Storage objects: when a resume is deleted, a logo or profile photo is replaced or removed, and a company is deleted. A failed removal is logged and leaves an orphaned object; there is no cleanup job yet.
+

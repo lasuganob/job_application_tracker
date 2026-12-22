@@ -45,6 +45,7 @@ function ReminderList({
           <div className="flex flex-wrap gap-2">
             {kind === 'follow-up' ? (
               <ConfirmDialog
+                icon="send"
                 action={quickLogActivityAction}
                 confirmLabel="Log follow-up"
                 description={<p className="m-0">Record that you followed up on {item.roleTitle} at {item.companyName} today? This doesn’t clear the reminder; only an employer response does.</p>}
@@ -56,6 +57,7 @@ function ReminderList({
               />
             ) : null}
             <ConfirmDialog
+              icon="reply"
               action={quickLogActivityAction}
               confirmLabel="Log response"
               description={<p className="m-0">Record that {item.companyName} responded today?</p>}
@@ -67,6 +69,7 @@ function ReminderList({
             />
             {kind === 'stale' && item.canMarkGhosted ? (
               <ConfirmDialog
+                icon="status"
                 action={changeStatusAction}
                 confirmLabel="Mark as Ghosted"
                 description={<p className="m-0">Change {item.roleTitle} at {item.companyName} to Ghosted? You can re-apply later; the history is kept.</p>}

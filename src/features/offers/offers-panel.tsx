@@ -69,7 +69,7 @@ function OfferDialog({
   }, [state, onSaved]);
 
   return (
-    <Dialog title={offerId ? 'Edit offer' : 'Record offer'} triggerLabel={triggerLabel} triggerVariant={offerId ? 'secondary' : 'primary'}>
+    <Dialog icon={offerId ? 'edit' : 'offer'} title={offerId ? 'Edit offer' : 'Record offer'} triggerLabel={triggerLabel} triggerVariant={offerId ? 'secondary' : 'primary'}>
       <form action={formAction} className="grid gap-4" key={state.successId ?? 0} noValidate ref={formRef}>
         <input name="applicationId" type="hidden" value={applicationId} />
         {offerId ? <input name="offerId" type="hidden" value={offerId} /> : null}
@@ -94,7 +94,7 @@ function OfferDialog({
         <TextareaField defaultValue={values.notes} error={state.fieldErrors?.notes} id={id('notes')} label="Notes" maxLength={OFFER_LIMITS.notes} name="notes" />
         <div className="flex flex-wrap justify-end gap-2">
           <DialogCloseButton>Cancel</DialogCloseButton>
-          <SubmitButton pendingLabel="Saving…">{offerId ? 'Save offer' : 'Record offer'}</SubmitButton>
+          <SubmitButton icon={offerId ? 'save' : 'offer'} pendingLabel="Saving…">{offerId ? 'Save offer' : 'Record offer'}</SubmitButton>
         </div>
       </form>
     </Dialog>
