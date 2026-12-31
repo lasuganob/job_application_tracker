@@ -1,3 +1,4 @@
+import { isUuid } from '@/lib/utils/form-data';
 import { isApplicationStatus, type ApplicationStatus } from './application-status';
 
 export const APPLICATIONS_PAGE_SIZE = 20;
@@ -15,6 +16,7 @@ export const listSortLabels: Record<ListSort, string> = {
 export type ListParams = {
   q: string;
   statuses: ApplicationStatus[];
+  tags: string[];
   sort: ListSort;
   page: number;
 };
@@ -38,13 +40,15 @@ export function parseListParams(raw: RawParams): ListParams {
   const sort = listSorts.find((value) => value === sortValue) ?? 'created';
   const pageNumber = Number.parseInt(first(raw.page), 10);
   const page = Number.isSafeInteger(pageNumber) && pageNumber >= 1 ? pageNumber : 1;
-  return { q, statuses, sort, page };
+  const tags = [...new Set(all(raw.tag).filter(isUuid).map(id => id.toLowerCase()))];
+  return { q, statuses, tags, sort, page };
 }
 
 export function listParamsToQuery(params: ListParams): string {
   const search = new URLSearchParams();
   if (params.q) search.set('q', params.q);
   for (const status of params.statuses) search.append('status', status);
+  for (const id of params.tags) search.append('tag', id);
   if (params.sort !== 'created') search.set('sort', params.sort);
   if (params.page > 1) search.set('page', String(params.page));
   const query = search.toString();
@@ -52,7 +56,7 @@ export function listParamsToQuery(params: ListParams): string {
 }
 
 export function hasActiveFilters(params: ListParams): boolean {
-  return params.q !== '' || params.statuses.length > 0;
+  return params.q !== '' || params.statuses.length > 0 || params.tags.length > 0;
 }
 
 /** Escapes LIKE wildcards so user input is matched literally. */

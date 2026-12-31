@@ -9,18 +9,17 @@ import {
   ClipboardList,
   FileText,
   LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
+  Settings,
   UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useSelectedLayoutSegment } from 'next/navigation';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Dialog, DialogCloseButton } from '@/components/ui/dialog';
 import { SignOutButton } from '@/features/auth/sign-out-button';
 import { ThemeToggle } from '@/features/auth/theme-toggle';
 import { ProfileAvatar } from '@/features/profile/profile-avatar';
 
-const collapsedLinkClass = 'nav-link size-11 justify-center hover:bg-muted aria-[current=page]:hover:bg-accent';
 
 const links = [
   { label: 'Dashboard', segment: null, href: '/', icon: LayoutDashboard },
@@ -33,36 +32,71 @@ const links = [
 
 export type SidebarAccount = { name: string; initials: string; photoUrl: string | null };
 
-const desktopQuery = '(min-width: 48rem)';
-
-function subscribeToViewport(update: () => void) {
-  const media = window.matchMedia(desktopQuery);
-  media.addEventListener('change', update);
-  return () => media.removeEventListener('change', update);
-}
-
-export function WorkspaceSidebar({
-  account,
-  signOutAction,
-}: {
+type SidebarProps = {
   account: SidebarAccount;
   signOutAction: () => Promise<void>;
-}) {
-  const segment = useSelectedLayoutSegment();
-  const desktop = useSyncExternalStore(
-    subscribeToViewport,
-    () => window.matchMedia(desktopQuery).matches,
-    () => false,
+};
+
+export function WorkspaceSidebar(props: SidebarProps) {
+  const menu = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const desktop = window.matchMedia('(min-width: 48rem)');
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function closeOnDesktop() {
+      if (desktop.matches) menu.current?.close();
+    }
+
+    closeOnDesktop();
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  const brand = (
+    <Link className="brand flex min-h-11 items-center gap-2 wrap-anywhere" href="/">
+      <ClipboardList aria-hidden="true" className="size-5 shrink-0" />
+      Application Tracker
+    </Link>
   );
-  const [mobileExpanded, setMobileExpanded] = useState(false);
-  const [desktopExpanded, setDesktopExpanded] = useState(true);
-  const expanded = desktop ? desktopExpanded : mobileExpanded;
-  const setExpanded = desktop ? setDesktopExpanded : setMobileExpanded;
+
+  return (
+    <>
+      <header className="flex items-center justify-between gap-2 border-b border-border bg-surface p-3 md:hidden">
+        {brand}
+        <Dialog
+          icon="menu"
+          triggerLabel=""
+          triggerAccessibleLabel="Open navigation menu"
+          title="Menu"
+          large
+          dialogRef={menu}
+          onOpenChange={setOpen}
+          headerActions={<DialogCloseButton>Close</DialogCloseButton>}
+        >
+          {open && <Navigation {...props} onNavigate={() => menu.current?.close()} />}
+        </Dialog>
+      </header>
+      <aside className="sticky top-0 z-10 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-surface text-surface-foreground md:flex">
+        <div className="px-3 pt-3">{brand}</div>
+        <Navigation {...props} />
+      </aside>
+    </>
+  );
+}
+
+function Navigation({ account, signOutAction, onNavigate }: SidebarProps & { onNavigate?: () => void }) {
+  const segment = useSelectedLayoutSegment();
+  const accountMenuId = useId();
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const accountButtonRef = useRef<HTMLButtonElement>(null);
-  const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen;
-  const toggleLabel = expanded ? 'Hide menu' : 'Show menu';
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -78,59 +112,28 @@ export function WorkspaceSidebar({
   }, [accountOpen]);
 
   return (
-    <div className="flex gap-1 pr-1 md:sticky md:top-0 md:z-10 md:h-dvh md:shrink-0 md:gap-2 md:pr-0">
-      <button
-        aria-controls="workspace-sidebar"
-        aria-expanded={expanded}
-        aria-label={toggleLabel}
-        className="secondary-button order-last mt-1 size-11 shrink-0 self-start md:mt-3"
-        onClick={() => {
-          setExpanded(!expanded);
-          setAccountOpen(false);
-        }}
-        title={toggleLabel}
-        type="button"
-      >
-        <ToggleIcon aria-hidden="true" className="size-4 shrink-0" />
-      </button>
-      <aside
-        id="workspace-sidebar"
-        className={expanded
-          ? 'flex min-w-0 flex-1 flex-col gap-3 border-b border-border bg-surface p-3 text-surface-foreground md:w-64 md:flex-none md:border-r md:border-b-0'
-          : 'relative flex min-w-0 flex-1 flex-wrap items-center border-b border-border bg-surface p-1 text-surface-foreground md:w-16 md:flex-none md:flex-col md:flex-nowrap md:gap-1 md:border-r md:border-b-0 md:p-2'}
-      >
-        <div className={expanded ? 'flex items-center justify-between gap-1' : 'flex md:flex-col md:gap-1'}>
-          <Link
-            aria-label={expanded ? undefined : 'Application Tracker'}
-            className={expanded ? 'brand flex min-h-11 items-center gap-2 wrap-anywhere' : collapsedLinkClass}
-            href="/"
-            title={expanded ? undefined : 'Application Tracker'}
-          >
-            <ClipboardList aria-hidden="true" className={expanded ? 'size-5 shrink-0' : 'size-4 shrink-0'} />
-            {expanded && 'Application Tracker'}
-          </Link>
-        </div>
-        <nav aria-label="Main navigation" className="md:min-h-0 md:overflow-y-auto md:p-1 md:-m-1">
-          <ul className={expanded ? 'grid grid-cols-2 gap-1 sm:grid-cols-3 md:grid-cols-1' : 'flex flex-wrap md:flex-col md:gap-1'}>
-            {links.map(({ label, segment: target, href, icon: Icon }) => (
-              <li key={href}>
-                <Link
-                  aria-current={segment === target ? 'page' : undefined}
-                  aria-label={expanded ? undefined : label}
-                  className={expanded ? 'nav-link w-full gap-2 wrap-anywhere hover:underline' : collapsedLinkClass}
-                  href={href}
-                  title={expanded ? undefined : label}
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  {expanded && <span>{label}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className={expanded ? 'mt-auto grid shrink-0 gap-2 border-t border-border pt-3' : 'ml-auto flex shrink-0 gap-1 md:mt-auto md:ml-0 md:flex-col'}>
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+      <nav aria-label="Main navigation" className="-m-1 min-h-0 overflow-y-auto overscroll-contain p-1">
+        <ul className="grid gap-1">
+          {links.map(({ label, segment: target, href, icon: Icon }) => (
+            <li key={href}>
+              <Link
+                aria-current={segment === target ? 'page' : undefined}
+                className="nav-link w-full gap-2 wrap-anywhere hover:underline"
+                href={href}
+                onNavigate={onNavigate}
+              >
+                <Icon aria-hidden="true" className="size-4 shrink-0" />
+                <span>{label}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="mt-auto grid shrink-0 gap-2 border-t border-border pt-3">
+        <div className="flex items-center gap-1">
           <div
-            className={expanded ? 'relative' : 'md:relative'}
+            className="relative min-w-0 flex-1"
             ref={accountRef}
             onBlur={(event) => {
               if (!event.currentTarget.contains(event.relatedTarget)) setAccountOpen(false);
@@ -144,34 +147,28 @@ export function WorkspaceSidebar({
             }}
           >
             <button
-              aria-controls="workspace-account-menu"
+              aria-controls={accountMenuId}
               aria-expanded={accountOpen}
               aria-label={`${account.name} account options`}
-              className={expanded ? 'flex min-h-11 w-full items-center gap-2 px-2 text-left hover:bg-muted' : 'grid size-11 place-items-center hover:bg-muted'}
+              className="flex min-h-11 w-full items-center gap-2 px-2 text-left hover:bg-muted"
               onClick={() => setAccountOpen(!accountOpen)}
               ref={accountButtonRef}
-              title={expanded ? undefined : 'Account options'}
               type="button"
             >
               <ProfileAvatar initials={account.initials} size="sm" url={account.photoUrl} />
-              {expanded && (
-                <>
-                  <span className="flex-1 wrap-anywhere text-sm font-semibold">{account.name}</span>
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-                </>
-              )}
+              <span className="flex-1 wrap-anywhere text-sm font-semibold">{account.name}</span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
             </button>
             <div
-              id="workspace-account-menu"
+              id={accountMenuId}
               hidden={!accountOpen}
-              className={expanded
-                ? 'surface absolute inset-x-0 top-full z-10 mt-1 p-1 md:top-auto md:bottom-full md:mt-0 md:mb-1'
-                : 'surface absolute top-full right-2 z-10 mt-1 w-40 p-1 md:top-auto md:right-auto md:bottom-0 md:left-full md:mt-0 md:ml-1'}
+              className="surface absolute inset-x-0 bottom-full z-10 mb-1 p-1"
             >
               <Link
                 aria-current={segment === 'profile' ? 'page' : undefined}
                 className="nav-link w-full gap-2 hover:underline"
                 href="/profile"
+                onNavigate={onNavigate}
                 onClick={() => setAccountOpen(false)}
               >
                 <UserRound aria-hidden="true" className="size-4 shrink-0" />
@@ -180,9 +177,14 @@ export function WorkspaceSidebar({
               <SignOutButton action={signOutAction} />
             </div>
           </div>
-          <ThemeToggle showIcon iconOnly={!expanded} />
+          <Link aria-label="Settings" title="Settings" href="/settings" onNavigate={onNavigate}
+            aria-current={segment === 'settings' ? 'page' : undefined}
+            className="nav-link size-11 shrink-0 justify-center hover:bg-muted">
+            <Settings className="size-5 shrink-0" aria-hidden="true" />
+          </Link>
         </div>
-      </aside>
+        <ThemeToggle showIcon />
+      </div>
     </div>
   );
 }

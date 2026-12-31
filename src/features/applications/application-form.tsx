@@ -1,5 +1,7 @@
 'use client';
 
+import { TagPicker } from '@/features/tags/tag-picker';
+import type { Tag } from '@/features/tags/validation';
 import { ButtonLink } from '@/components/ui/button';
 import Link from 'next/link';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
@@ -32,6 +34,8 @@ type ApplicationFormProps = {
   timeZone: string;
   resumes: SelectableResume[];
   companyNames: string[];
+  tags: Tag[];
+  initialTags?: string[];
 } & (
   | { mode: 'create' }
   | { mode: 'edit'; id: string; initial: ApplicationFormInitial; /** The resume saved on the application, which may since have been deleted (D6). */ currentResume: ApplicationResume | null }
@@ -48,7 +52,9 @@ export function ApplicationForm(props: ApplicationFormProps) {
   );
   const formRef = useRef<HTMLFormElement>(null);
   const companiesListId = useId();
-  const [dirty, setDirty] = useState(false);
+  const [fieldsDirty, setDirty] = useState(false);
+  const [tagsDirty, setTagsDirty] = useState(false);
+  const dirty = fieldsDirty || tagsDirty;
   // The result the user has edited the form after; a duplicate confirmation only applies to unchanged input.
   const [editedAfter, setEditedAfter] = useState<ApplicationFormState | null>(null);
   const confirmingDuplicate = state.status === 'duplicates' && editedAfter !== state;
@@ -174,6 +180,12 @@ export function ApplicationForm(props: ApplicationFormProps) {
           {' '}on the Resumes page first. Leaving this form discards what you’ve entered.
         </p>
       </div>
+      <TagPicker tags={props.tags} initial={props.initialTags ?? []} onSelection={ids => {
+        setEditedAfter(state);
+        const previous = props.initialTags ?? [];
+        setTagsDirty(props.mode === 'edit' && (previous.length !== ids.length || ids.some(id => !previous.includes(id))));
+      }} />
+      {state.fieldErrors?.tagIds && <p role="alert" tabIndex={-1} data-form-feedback className="form-message form-error">{state.fieldErrors.tagIds}</p>}
       <TextareaField
         defaultValue={values.notes}
         error={state.fieldErrors?.notes}

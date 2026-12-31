@@ -1,14 +1,14 @@
 import {
   Archive, ArrowLeft, ArrowRight, ArrowRightLeft, BriefcaseBusiness, CalendarPlus,
   ChevronLeft, ChevronRight, ClipboardPlus, Download, Eye, FilePlus2, KeyRound,
-  ListFilter, LoaderCircle, LogIn, LogOut, Mail, Pencil, Plus, Repeat2, Reply,
+  ListFilter, LoaderCircle, LogIn, LogOut, Mail, Menu, Pencil, Plus, Repeat2, Reply,
   RotateCcw, Save, Search, Send, Trash2, Upload, UserPlus, X,
 } from 'lucide-react';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
 const icons = {
-  add: Plus, edit: Pencil, delete: Trash2, save: Save, close: X, preview: Eye,
+  add: Plus, edit: Pencil, delete: Trash2, save: Save, close: X, menu: Menu, preview: Eye,
   download: Download, upload: Upload, search: Search, filter: ListFilter, reset: RotateCcw,
   reapply: Repeat2, archive: Archive, activity: ClipboardPlus, interview: CalendarPlus,
   offer: FilePlus2, back: ArrowLeft, forward: ArrowRight, status: ArrowRightLeft,

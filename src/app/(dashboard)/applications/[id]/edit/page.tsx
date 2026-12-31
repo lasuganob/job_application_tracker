@@ -1,3 +1,4 @@
+import { listTags } from '@/services/tag-service';
 import { notFound } from 'next/navigation';
 import { WorkspacePage } from '@/components/layout/workspace-page';
 import { ApplicationForm } from '@/features/applications/application-form';
@@ -9,11 +10,12 @@ import { listSelectableResumes } from '@/services/resume-service';
 export default async function EditApplicationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewer = await requireViewer();
-  const [result, profile, resumes, companyNames] = await Promise.all([
+  const [result, profile, resumes, companyNames, tags] = await Promise.all([
     getApplication(viewer, id),
     getViewerProfile(),
     listSelectableResumes(viewer),
     listCompanyNames(viewer),
+    listTags(viewer),
   ]);
   if (!result.ok) {
     if (result.error === 'not-found') notFound();
@@ -26,6 +28,8 @@ export default async function EditApplicationPage({ params }: { params: Promise<
   return (
     <WorkspacePage description="Update the details of this application. Status and dates change only through their own actions." title="Edit application">
       <ApplicationForm
+        tags={tags}
+        initialTags={application.tags.map(tag => tag.id)}
         companyNames={companyNames.ok ? companyNames.data : []}
         currentResume={application.resume}
         id={application.id}

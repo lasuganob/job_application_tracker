@@ -26,7 +26,7 @@ export type ApplicationFormState = {
   status: 'idle' | 'error' | 'duplicates';
   /** What was submitted, so input survives validation errors and the duplicate-confirm round-trip. */
   values?: ApplicationFormValues;
-  fieldErrors?: Partial<Record<ApplicationFormField, string>>;
+  fieldErrors?: Partial<Record<ApplicationFormField | 'tagIds', string>>;
   formError?: string;
   duplicates?: DuplicateMatch[];
 };

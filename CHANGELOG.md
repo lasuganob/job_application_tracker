@@ -8,6 +8,7 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
+- Application tags with 15 built-ins, private custom tags, usage counts and color choices in Settings. Assign tags on create or edit, filter by any selected tag, and carry tags forward on re-application.
 - Profile photo: upload, replace, or remove a PNG/JPEG/WebP photo (up to 2 MB) on the Profile page. It replaces the initials in the sidebar and on the Profile page.
 - Preview PDF resumes in a dialog from Resumes or application details, with zoom, page navigation, and download.
 - Email/password registration and sign-in with Supabase Auth, confirmation callback handling, and sign-out.
@@ -37,11 +38,11 @@ Versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The sidebar shows the account name (or email) and initials from the profile.
 - Light and dark palettes with distinct, AA-contrast status badge colors.
 - Supabase clients are typed with generated database types.
-- Moved branding and theme controls to the sidebar and added an account menu with Profile and Sign out. The collapsed sidebar keeps navigation icons and the avatar accessible.
+- Moved branding and theme controls to the sidebar and added an account menu with Profile and Sign out.
 
 ### Fixed
 - Application tables and mobile cards now show company logos or initials alongside company names, matching application details.
-- Moved the sidebar toggle just outside the sidebar?s right edge and defaulted mobile navigation to collapsed. Kept profile and theme controls visible while scrolling on desktop, including when collapsed.
+- Desktop navigation stays expanded with profile and theme controls at the bottom. On mobile, the top-right menu button opens full-screen navigation.
 - Signed-in users could not read or save any data because the tables had no Data API grants; added explicit select/insert/update grants for `authenticated` (no delete, nothing for `anon`).
 - Local development registration now defaults to the configured local callback origin when `NEXT_PUBLIC_SITE_URL` is omitted.
 

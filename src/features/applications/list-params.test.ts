@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { escapeLikePattern, listParamsToQuery, parseListParams, quotePostgrestValue } from './list-params';
+import { hasActiveFilters, escapeLikePattern, listParamsToQuery, parseListParams, quotePostgrestValue } from './list-params';
 
 describe('parseListParams', () => {
   it('uses defaults for empty input', () => {
-    expect(parseListParams({})).toEqual({ q: '', statuses: [], sort: 'created', page: 1 });
+    expect(parseListParams({})).toEqual({ q: '', statuses: [], tags: [], sort: 'created', page: 1 });
   });
 
   it('keeps only known statuses, without duplicates', () => {
@@ -20,10 +20,18 @@ describe('parseListParams', () => {
     expect(params.q).toHaveLength(100);
   });
 
+  it('recognizes tag-only searches and drops malformed and repeated IDs', () => {
+    const id = 'aaaaaaaa-0000-4000-8000-000000000001';
+    const params = parseListParams({ tag: [id, id.toUpperCase(), 'invalid'] });
+    expect(params.tags).toEqual([id]);
+    expect(hasActiveFilters(params)).toBe(true);
+    expect(hasActiveFilters(parseListParams({}))).toBe(false);
+  });
+
   it('round-trips through the query string', () => {
-    const params = { q: 'acme & co', statuses: ['applied' as const, 'interview' as const], sort: 'company' as const, page: 3 };
+    const params = { tags: ['aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002'], q: 'acme & co', statuses: ['applied' as const, 'interview' as const], sort: 'company' as const, page: 3 };
     const query = new URLSearchParams(listParamsToQuery(params));
-    expect(parseListParams({ q: query.get('q') ?? undefined, status: query.getAll('status'), sort: query.get('sort') ?? undefined, page: query.get('page') ?? undefined })).toEqual(params);
+    expect(parseListParams({ tag: query.getAll('tag'), q: query.get('q') ?? undefined, status: query.getAll('status'), sort: query.get('sort') ?? undefined, page: query.get('page') ?? undefined })).toEqual(params);
   });
 });
 

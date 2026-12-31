@@ -1,3 +1,4 @@
+import { compareTags, type Tag } from '@/features/tags/validation';
 import {
   isApplicationPriority,
   isApplicationSource,
@@ -40,6 +41,7 @@ export type ApplicationDetail = ApplicationSummary & {
   jobUrl: string | null;
   notes: string | null;
   resume: ApplicationResume | null;
+  tags: Tag[];
   companyId: string;
   companyLogoPath: string | null;
   previousAttempt: AttemptLink | null;
@@ -55,6 +57,7 @@ export type ServiceFailure =
   | 'invalid-transition'
   | 'applied-date-required'
   | 'already-reapplied'
+  | 'invalid-tag'
   | 'invalid-resume'
   | 'failed';
 
@@ -63,7 +66,7 @@ export type ServiceResult<T> = { ok: true; data: T } | { ok: false; error: Servi
 export const summaryColumns = 'id, company_name, role_title, status, priority, applied_at, last_activity_at, created_at';
 
 /** Detail pages also need the longer fields, the resume used, and the linked company. */
-const listColumns = `${summaryColumns}, company:companies!applications_company_same_user_fkey(logo_path)`;
+const listColumns = `${summaryColumns}, application_tags(tags(id,name,color,category)), company:companies!applications_company_same_user_fkey(logo_path)`;
 const detailColumns = `${listColumns}, previous_application_id, source, job_url, notes, company_id,
   resume:resumes!applications_resume_same_user_fkey(id, file_name, content_type, deleted_at)`;
 
@@ -108,7 +111,7 @@ const logFailure = (operation: string, error: unknown) => logServiceFailure('app
 /** Maps errors raised by the lifecycle database functions to service failures. */
 function rpcFailure(operation: string, error: { code?: string; message?: string }): ServiceFailure {
   if (error.code === 'P0002') return 'not-found';
-  // The only foreign key a caller can choose is the resume (applications_resume_same_user_fkey).
+  if (error.code === 'PT409' || error.message?.includes('application_tags')) return 'invalid-tag';
   if (error.code === '23503') return 'invalid-resume';
   if (error.code === '23514') {
     if (error.message?.includes('deleted resumes')) return 'invalid-resume';
@@ -124,16 +127,33 @@ function rpcFailure(operation: string, error: { code?: string; message?: string 
   return 'failed';
 }
 
-export type ApplicationPage = { rows: (ApplicationSummary & { companyLogoPath: string | null })[]; total: number; page: number; pageCount: number };
+function saveApplication(viewer: Viewer, input: ApplicationDetailsInput, target: { p_id: string } | { p_status: string }) {
+  return viewer.supabase.rpc('save_tagged_application', {
+    ...target,
+    p_company_name: input.companyName,
+    p_role_title: input.roleTitle,
+    p_source: input.source ?? undefined,
+    p_job_url: input.jobUrl ?? undefined,
+    p_priority: input.priority ?? undefined,
+    p_notes: input.notes ?? undefined,
+    p_resume_id: input.resumeId ?? undefined,
+    p_tags: input.tagIds,
+  });
+}
+
+export type ApplicationPage = { rows: (ApplicationSummary & { tags: Tag[]; companyLogoPath: string | null })[]; total: number; page: number; pageCount: number };
 
 export async function listApplications(viewer: Viewer, params: ListParams): Promise<ServiceResult<ApplicationPage>> {
   try {
     const from = (params.page - 1) * APPLICATIONS_PAGE_SIZE;
-    let query = viewer.supabase
-      .from('applications')
-      .select(listColumns, { count: 'exact' })
-      .eq('user_id', viewer.userId);
+    const table = viewer.supabase.from('applications');
+    let query = (params.tags.length
+      ? table.select(`${listColumns},matched:application_tags!inner(tag_id)`, { count: 'exact' })
+      : table.select(listColumns, { count: 'exact' })
+    ).eq('user_id', viewer.userId);
 
+    // A separate inner embed filters parent rows without narrowing their displayed badges.
+    if (params.tags.length) query = query.in('matched.tag_id', params.tags);
     if (params.q) {
       const pattern = quotePostgrestValue(`%${escapeLikePattern(params.q)}%`);
       query = query.or(`company_name.ilike.${pattern},role_title.ilike.${pattern}`);
@@ -160,7 +180,7 @@ export async function listApplications(viewer: Viewer, params: ListParams): Prom
     return {
       ok: true,
       data: {
-        rows: rows.map((row, index) => ({ ...row, companyLogoPath: data[index].company?.logo_path ?? null })),
+        rows: rows.map((row, index) => ({ ...row, tags: data[index].application_tags.map(link => link.tags).sort(compareTags), companyLogoPath: data[index].company?.logo_path ?? null })),
         total: count,
         page: params.page,
         pageCount: Math.ceil(count / APPLICATIONS_PAGE_SIZE),
@@ -193,6 +213,7 @@ async function loadSummary(viewer: Viewer, id: string): Promise<ServiceResult<Lo
     ok: true,
     data: {
       ...summary,
+      tags: data.application_tags.map(link => link.tags).sort(compareTags),
       previousApplicationId: data.previous_application_id,
       source: isApplicationSource(data.source) ? data.source : null,
       jobUrl: data.job_url,
@@ -288,19 +309,9 @@ export async function createApplication(
     if (duplicates.data.length > 0) return { ok: false, error: 'duplicates', matches: duplicates.data };
   }
   try {
-    const { data, error } = await viewer.supabase.rpc('create_application', {
-      p_company_name: input.companyName,
-      p_role_title: input.roleTitle,
-      p_status: input.status,
-      // Omitted parameters default to null in the database function.
-      p_source: input.source ?? undefined,
-      p_job_url: input.jobUrl ?? undefined,
-      p_priority: input.priority ?? undefined,
-      p_notes: input.notes ?? undefined,
-      p_resume_id: input.resumeId ?? undefined,
-    });
+    const { data, error } = await saveApplication(viewer, input, { p_status: input.status });
     if (error || !data) return { ok: false, error: error ? rpcFailure('createApplication', error) : 'failed' };
-    return { ok: true, id: data.id };
+    return { ok: true, id: data };
   } catch (error) {
     logFailure('createApplication', error);
     return { ok: false, error: 'failed' };
@@ -319,24 +330,10 @@ export async function updateApplicationDetails(
 ): Promise<ServiceResult<{ id: string }>> {
   if (!isUuid(id)) return { ok: false, error: 'not-found' };
   try {
-    const { data, error } = await viewer.supabase
-      .from('applications')
-      .update({
-        company_name: input.companyName,
-        role_title: input.roleTitle,
-        source: input.source,
-        job_url: input.jobUrl,
-        priority: input.priority,
-        notes: input.notes,
-        resume_id: input.resumeId,
-      })
-      .eq('user_id', viewer.userId)
-      .eq('id', id)
-      .select('id')
-      .maybeSingle();
+    const { data, error } = await saveApplication(viewer, input, { p_id: id });
     if (error) return { ok: false, error: rpcFailure('updateApplicationDetails', error) };
     if (!data) return { ok: false, error: 'not-found' };
-    return { ok: true, data: { id: data.id } };
+    return { ok: true, data: { id: data } };
   } catch (error) {
     logFailure('updateApplicationDetails', error);
     return { ok: false, error: 'failed' };

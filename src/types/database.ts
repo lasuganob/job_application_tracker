@@ -14,6 +14,23 @@ export type Database = {
   }
   public: {
     Tables: {
+      tags: {
+        Row: { id: string; name: string; color: string; category: string | null; user_id: string | null; created_at: string; updated_at: string }
+        Insert: { name: string; color: string; id?: string; category?: string | null; user_id?: string | null; created_at?: string; updated_at?: string }
+        Update: Partial<Database['public']['Tables']['tags']['Insert']>
+        ComputedFields: never
+        Relationships: []
+      }
+      application_tags: {
+        Row: { application_id: string; tag_id: string; user_id: string; created_at: string }
+        Insert: { application_id: string; tag_id: string; user_id?: string; created_at?: string }
+        Update: Partial<Database['public']['Tables']['application_tags']['Insert']>
+        ComputedFields: never
+        Relationships: [
+          { foreignKeyName: "application_tags_application_id_user_id_fkey"; columns: ["application_id","user_id"]; isOneToOne: false; referencedRelation: "applications"; referencedColumns: ["id","user_id"] },
+          { foreignKeyName: "application_tags_tag_id_fkey"; columns: ["tag_id"]; isOneToOne: false; referencedRelation: "tags"; referencedColumns: ["id"] }
+        ]
+      }
       application_activities: {
         Row: {
           activity_type: string
@@ -386,6 +403,21 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      save_tagged_application: {
+        Args: {
+          p_company_name: string
+          p_role_title: string
+          p_id?: string
+          p_status?: string
+          p_job_url?: string
+          p_notes?: string
+          p_priority?: string
+          p_resume_id?: string
+          p_source?: string
+          p_tags?: string[]
+        }
+        Returns: string
       }
       create_application: {
         Args: {

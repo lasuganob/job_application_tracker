@@ -1,3 +1,4 @@
+import { TagBadges } from '@/features/tags/tag-badges';
 import { ResumePreviewDialog } from '@/features/resumes/resume-preview-dialog';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -87,6 +88,10 @@ export default async function ApplicationDetailPage({
             <div>
               <dt className="text-sm text-muted-foreground">Priority</dt>
               <dd className="m-0 mt-1">{application.priority ? <PriorityBadge priority={application.priority} /> : notSet}</dd>
+            </div>
+            <div id="tags" className="min-w-0">
+              <dt className="text-sm text-muted-foreground">Tags</dt>
+              <dd className="m-0">{application.tags.length ? <TagBadges tags={application.tags} /> : notSet}</dd>
             </div>
             <div>
               <dt className="text-sm text-muted-foreground">Resume</dt>

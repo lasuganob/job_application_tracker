@@ -11,6 +11,14 @@ A personal workspace for tracking job applications from the first saved opportun
 5. Open **Companies** to see every company you've applied to. Companies are added automatically from your applications; you can add details, a logo (PNG, JPEG or WebP, up to 1 MB) and background notes.
 6. Check **Dashboard** for upcoming interviews and pending offers. **Follow-ups** highlights applications due for a response check and those with no recent activity.
 
+## Organizing applications with tags
+
+Open **Settings** using the gear beside your profile. Search the built-in tags or create a private tag with a name and color. Editing a tag updates it across your applications. Deleting it removes its assignments and keeps the applications.
+
+Expand **Tags** when adding or editing an application. On **Applications**, combine tags with company or role search and status filters, then select **Apply filters**. For example, selecting Interview with Remote and Hybrid finds interview attempts with either tag. **Clear tags** keeps the other search criteria.
+
+Re-applying copies the current tags once. You can change each attempt's selection independently.
+
 ## Installing the app
 
 The tracker is a Progressive Web App. On a phone or desktop browser, open it over HTTPS and install it:

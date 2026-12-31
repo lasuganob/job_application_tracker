@@ -1,3 +1,4 @@
+import { readTagIds } from '@/features/tags/validation';
 import { hasErrors, isUuid, optionalHttpUrl, optionalText, readText, requiredText, type FieldErrors } from '@/lib/utils/form-data';
 import {
   isApplicationPriority,
@@ -20,6 +21,7 @@ export type ApplicationDetailsInput = {
   priority: ApplicationPriority | null;
   notes: string | null;
   resumeId: string | null;
+  tagIds?: string[];
 };
 export type CreateApplicationInput = ApplicationDetailsInput & { status: StartingStatus };
 
@@ -41,6 +43,8 @@ function isResumeId(value: string): value is string {
 }
 
 export function validateApplicationDetails(formData: FormData): ValidationResult<ApplicationDetailsInput, DetailsField> {
+  const tagIds = readTagIds(formData);
+  if (tagIds === null) return { ok: false, fieldErrors: { tagIds: 'Choose each tag once from the list.' } };
   const company = requiredText(readText(formData, 'companyName'), 'a company name', COMPANY_NAME_MAX);
   const role = requiredText(readText(formData, 'roleTitle'), 'a role title', ROLE_TITLE_MAX);
   const source = optionalChoice(readText(formData, 'source'), isApplicationSource, 'Choose a source from the list.');
@@ -64,6 +68,7 @@ export function validateApplicationDetails(formData: FormData): ValidationResult
   return {
     ok: true,
     value: {
+      tagIds,
       companyName: company.value,
       roleTitle: role.value,
       source: source.value,

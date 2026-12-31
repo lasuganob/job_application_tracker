@@ -185,3 +185,14 @@ Approved 2026-12-23 (`PROFILE_PHOTO_PLAN.md`, P1–P5).
 - The photo replaces the initials in the sidebar account button and the Profile page header. Without a photo, or when it can't be loaded, the initials are shown.
 - Replacing or removing a photo deletes the previous file. Removing requires explicit confirmation.
 - Photos are stored privately and shown only to their owner through short-lived links.
+
+## 14. Application tags
+
+Approved 2026-12-31 (TAG_FEATURE_PLAN.md, D1–D8).
+
+- Built-ins are shared and read-only. Work arrangement, work schedule, employment type and benefits are browsing groups. All combinations are allowed.
+- Custom tags are private to their owner. Only Settings supports creation, rename, recoloring and confirmed deletion. Names are trimmed, 1–30 characters and case-insensitively unique against built-ins and that owner's other tags. Colors are blue, green, amber and slate.
+- Each attempt can have zero or more distinct tags. Archiving keeps assignments. Re-application copies assignments once, after which selections are independent. Renaming or recoloring changes the shared label on all assigned attempts.
+- Usage counts include all the viewer's attempts, including archived ones. Confirm deletion with name and count. Deleting a custom tag removes only that tag and its assignments.
+- Tag changes never create activity or alter status, reminders, duplicate detection, source or priority.
+- The list matches any selected tag together with all other active filters. An empty selection adds no restriction. Display up to three badges ordered by group and name, with a link to remaining tags. Details show all tags.

@@ -352,3 +352,11 @@ Policies on `storage.objects` for `authenticated`, per bucket: `SELECT` (needed 
 
 The application, not the database, removes Storage objects: when a resume is deleted, a logo or profile photo is replaced or removed, and a company is deleted. A failed removal is logged and leaves an orphaned object; there is no cleanup job yet.
 
+## 12. Application tags
+
+Migration `20261231071121_add_application_tags.sql` adds the following schema. Verify each environment's migration history before deployment.
+
+- `public.tags` holds a UUID, name, color key, category, timestamps and owner. Built-ins have a category and null owner. Custom rows default to `auth.uid()` with no category. RLS permits authenticated reads of built-ins and own rows, and writes to own rows only. Column grants limit inserts and edits to name and color.
+- Partial unique indexes enforce lowercase names globally for built-ins and per owner for custom tags. The name trigger rejects built-in collisions. Check all custom names for conflicts before seeding new built-ins.
+- `public.application_tags` has a primary key on (application_id, tag_id), an owner and a creation timestamp. Its composite application foreign key enforces matching ownership. The tag foreign key and insert policy require an existing built-in or own tag. RLS limits reads and removals to the owner. Deletes cascade from either parent to assignments. An index on (user_id, tag_id, application_id) supports filtering and usage counts.
+- `save_tagged_application` creates through the existing creation function or updates details, then reconciles assignments in the same transaction. Omitted tags preserve assignments, an empty array clears them and invalid selections roll back the save. `reapply_application` copies assignments in the re-application transaction. Both functions use invoker privileges.

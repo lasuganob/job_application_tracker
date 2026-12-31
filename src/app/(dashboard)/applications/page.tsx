@@ -1,3 +1,6 @@
+import { listTags } from '@/services/tag-service';
+import { TagPicker } from '@/features/tags/tag-picker';
+import { TagBadges } from '@/features/tags/tag-badges';
 import Link from 'next/link';
 import { WorkspacePage } from '@/components/layout/workspace-page';
 import { Button, ButtonLink } from '@/components/ui/button';
@@ -27,7 +30,7 @@ export default async function ApplicationsPage({
 }) {
   const params = parseListParams(await searchParams);
   const viewer = await requireViewer();
-  const [result, profile] = await Promise.all([listApplications(viewer, params), getViewerProfile()]);
+  const [result, profile, tags] = await Promise.all([listApplications(viewer, params), getViewerProfile(), listTags(viewer)]);
   const paths = result.ok ? result.data.rows.flatMap(row => row.companyLogoPath ? [row.companyLogoPath] : []) : [];
   const logos = await signLogoUrls(viewer, [...new Set(paths)]);
 
@@ -46,7 +49,7 @@ export default async function ApplicationsPage({
 
   return (
     <WorkspacePage actions={addAction} description="Every application attempt you’re tracking." title="Applications">
-      <form action="/applications" className="surface mb-5 grid gap-4 p-4" role="search">
+      <form key={listParamsToQuery(params)} action="/applications" className="surface mb-5 grid gap-4 p-4" role="search">
         <div className="grid gap-4 md:grid-cols-[1fr_auto]">
           <div className="field">
             <label htmlFor="q">Search company or role</label>
@@ -70,6 +73,7 @@ export default async function ApplicationsPage({
             ))}
           </div>
         </fieldset>
+        <TagPicker tags={tags} initial={params.tags} />
         <div className="flex flex-wrap gap-2">
           <Button icon="filter" variant="primary" type="submit">Apply filters</Button>
           {filtered ? <ButtonLink icon="reset" href="/applications">Clear filters</ButtonLink> : null}
@@ -126,6 +130,7 @@ export default async function ApplicationsPage({
                   <tr className="border-b border-border last:border-b-0" key={row.id}>
                     <td className="p-3 font-semibold wrap-anywhere">
                       <Link className="hover:underline" href={`/applications/${row.id}`}>{row.roleTitle}</Link>
+                      <TagBadges tags={row.tags} applicationId={row.id} />
                     </td>
                     <td className="p-3 wrap-anywhere">{companyLabel(row)}</td>
                     <td className="p-3">
@@ -158,6 +163,7 @@ export default async function ApplicationsPage({
                     {row.priority ? <PriorityBadge priority={row.priority} /> : null}
                   </div>
                 </div>
+                <TagBadges tags={row.tags} applicationId={row.id} />
                 <dl className="m-0 grid grid-cols-2 gap-2 text-sm">
                   <div><dt className="text-muted-foreground">Applied</dt><dd className="m-0">{row.appliedAt ? formatDate(row.appliedAt, profile.timezone) : 'Not applied'}</dd></div>
                   <div><dt className="text-muted-foreground">Last activity</dt><dd className="m-0">{formatDate(row.lastActivityAt, profile.timezone)}</dd></div>
